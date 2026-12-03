@@ -24,13 +24,13 @@ build/
 *.npz
 *.npy
 *.h5
-data/
-datasets/
-weights/
-cache/
-checkpoints/
-results/
-external/
+/data/
+/datasets/
+/weights/
+/cache/
+/checkpoints/
+/results/
+/external/
 
 # Reference PDFs (summarized in CUPID.md and MOTIF.md)
 *.pdf
