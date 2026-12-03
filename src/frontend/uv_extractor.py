@@ -192,6 +192,8 @@ class TDDFAV3UVExtractor(UVExtractorBase):
                             uv_maps[g_idx] = uv
                             valid_mask[g_idx] = True
                     continue
+            except (ImportError, ModuleNotFoundError):
+                raise
             except Exception:  # noqa: BLE001 — fall back to per-frame to isolate bad frames
                 pass
 
@@ -206,6 +208,8 @@ class TDDFAV3UVExtractor(UVExtractorBase):
                     else:
                         uv_maps[g_idx] = uv
                         valid_mask[g_idx] = True
+                except (ImportError, ModuleNotFoundError):
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     failed_indices.append(g_idx)
                     errors[type(exc).__name__] += 1
