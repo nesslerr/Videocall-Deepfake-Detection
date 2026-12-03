@@ -2,18 +2,19 @@
 seed: 42
 
 paths:
-  drive_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection"
-  vcf_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection/datasets/vcf_dataset"
-  deepspeak_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection/datasets/deepspeak_v2"
+  drive_root: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection"
+  vcf_root: "/content/data/vcf_dataset"
+  vcf_archive: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/datasets/vcf_dataset/vcf.tar.gz"
+  deepspeak_root: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/datasets/deepspeak_v2"
   local_data_root: "/content/data"
   external_root: "/content/external"
   cupid_repo: "/content/external/CUPID"
   tddfa_repo: "/content/external/3DDFA-V3"
-  cupid_weights: "/content/drive/MyDrive/Videocall-Deepfake-Detection/weights/cupid_mae.pth"
-  tddfa_weights_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/weights/3ddfa_v3"
-  cache_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/cache"
-  checkpoint_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/checkpoints"
-  results_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/results"
+  cupid_weights: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/weights/cupid_mae.pth"
+  tddfa_weights_dir: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/weights/3ddfa_v3"
+  cache_dir: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/cache"
+  checkpoint_dir: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/checkpoints"
+  results_dir: "/content/drive/MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/results"
 
 sampling:
   target_fps: 25.0
