@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Datasets, weights, caches, and large artifacts (keep on Google Drive)
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.zip
+*.tar
+*.tar.gz
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.npz
+*.npy
+*.h5
+data/
+datasets/
+weights/
+cache/
+checkpoints/
+results/
+external/
+
+# Reference PDFs (summarized in CUPID.md and MOTIF.md)
+*.pdf
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/

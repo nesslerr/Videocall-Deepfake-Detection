@@ -1,0 +1,8 @@
+# Ablation: Shorter 1-second window (25 frames @ 25 FPS) for lower conferencing latency
+experiment_name: "temporal_cls_25f"
+temporal_model:
+  input_mode: "cls"
+  temporal_mask_span: 5
+sampling:
+  window_length: 25
+  window_stride: 12

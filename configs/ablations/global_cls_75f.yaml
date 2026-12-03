@@ -1,0 +1,7 @@
+# Ablation: Global CLS token sequence (75 frames @ 25 FPS)
+experiment_name: "temporal_cls_75f"
+temporal_model:
+  input_mode: "cls"
+sampling:
+  window_length: 75
+  window_stride: 37

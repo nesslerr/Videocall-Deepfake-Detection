@@ -1,0 +1,71 @@
+# Default configuration for Videocall Deepfake Detection (CUPID + MOTIF)
+seed: 42
+
+paths:
+  drive_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection"
+  vcf_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection/datasets/vcf_dataset"
+  deepspeak_root: "/content/drive/MyDrive/Videocall-Deepfake-Detection/datasets/deepspeak_v2"
+  local_data_root: "/content/data"
+  external_root: "/content/external"
+  cupid_repo: "/content/external/CUPID"
+  tddfa_repo: "/content/external/3DDFA-V3"
+  cupid_weights: "/content/drive/MyDrive/Videocall-Deepfake-Detection/weights/cupid_mae.pth"
+  tddfa_weights_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/weights/3ddfa_v3"
+  cache_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/cache"
+  checkpoint_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/checkpoints"
+  results_dir: "/content/drive/MyDrive/Videocall-Deepfake-Detection/results"
+
+sampling:
+  target_fps: 25.0
+  window_length: 75       # 3.0 seconds @ 25 FPS (MOTIF default)
+  window_stride: 37       # ~50% overlap
+  min_valid_frame_ratio: 0.5
+  cupid_uv_size: 224
+
+cupid:
+  embed_dim: 192
+  patch_size: 16
+  grid_size: 14           # 224 / 16 = 14 -> 196 patch tokens + 1 CLS = 197
+  num_layers: 12
+  num_heads: 3
+  # Canonical 14x14 UV patch bounding box covering the mouth/lip region (rows, cols inclusive)
+  # Verify visually on 3DDFA-V3 UV maps in 01_setup_and_smoke_test.ipynb
+  mouth_patch_rows: [8, 11]
+  mouth_patch_cols: [4, 9]
+  extract_batch_size: 64
+  save_full_patches: false   # Set true to cache all 196 patches; false caches CLS + mouth patches (much smaller)
+
+temporal_model:
+  input_mode: "cls"          # Options: "cls" (192), "mouth_mean" (192), "mouth_flat" (K*192), "cls_and_mouth" (384)
+  hidden_dim: 192
+  num_layers: 12
+  num_heads: 3
+  mlp_ratio: 4.0
+  dropout: 0.1
+  contrastive_layers: [3, 6, 9, 12]
+  temporal_mask_ratio: 0.5
+  temporal_mask_span: 15     # Contiguous 15-frame spans (MOTIF default)
+
+training:
+  # Optimized for Colab Pro (L4 / A100)
+  precision: "bf16"          # "bf16" (A100/L4), "fp16", or "fp32"
+  num_identities_per_batch: 8
+  videos_per_identity: 4
+  windows_per_video: 2       # Total batch = 64 windows (MOTIF default)
+  lr: 1.0e-4
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  warmup_epochs: 10
+  max_epochs: 100
+  early_stopping_patience: 15
+  grad_clip_norm: 1.0
+  nt_xent_temperature: 0.1
+  ms_miner_epsilon: 0.1
+  num_workers: 4
+
+evaluation:
+  num_ref_videos: 10
+  cupid_single_frame_budget: 10
+  use_whitening: true
+  whitening_eps: 1.0e-4
+  use_loo_calibration: true
