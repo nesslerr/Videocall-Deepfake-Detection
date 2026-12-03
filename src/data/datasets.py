@@ -84,11 +84,15 @@ def index_vcf_dataset(
             continue
 
         rel_parts = path.relative_to(root).parts
-        if len(rel_parts) >= 5:
-            compression, gen_method, resolution, background_type = rel_parts[-5:-1]
+        # Strip optional archive wrapper folders such as 'vcf' or 'mp4'
+        # (e.g. vcf/c23/deeplivecam/1080x1920/mp4/th/<video>.mp4)
+        dir_parts = tuple(
+            p for p in rel_parts[:-1] if p.lower() not in {"vcf", "vcf_dataset", "mp4"}
+        )
+        if len(dir_parts) >= 4:
+            compression, gen_method, resolution, background_type = dir_parts[-4:]
         else:
-            # Graceful fallback if user points to a partial slice
-            padded = ("unknown",) * max(0, 5 - len(rel_parts)) + rel_parts[:-1]
+            padded = ("unknown",) * max(0, 4 - len(dir_parts)) + dir_parts
             compression, gen_method, resolution, background_type = padded[-4:]
 
         gen_lower = gen_method.lower()

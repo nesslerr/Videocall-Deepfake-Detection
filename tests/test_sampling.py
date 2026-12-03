@@ -58,7 +58,8 @@ class TestSamplingAndDatasets(unittest.TestCase):
             for comp in ("raw", "c40"):
                 for gen in ("targets", "simswap_224"):
                     for subj in ("id01", "id02", "id03", "id04", "id05"):
-                        p = root / comp / gen / "360x640" / "th" / f"{subj}_clip1.mp4"
+                        # Mirror real vcf.tar.gz layout with extra vcf/ and mp4/ folders
+                        p = root / "vcf" / comp / gen / "360x640" / "mp4" / "th" / f"{subj}_clip1.mp4"
                         p.parent.mkdir(parents=True, exist_ok=True)
                         p.write_bytes(b"")
 
@@ -68,6 +69,9 @@ class TestSamplingAndDatasets(unittest.TestCase):
             fakes = [r for r in records if r.is_fake]
             self.assertEqual(len(reals), 10)
             self.assertEqual(len(fakes), 10)
+            self.assertEqual({r.compression for r in records}, {"raw", "c40"})
+            self.assertEqual({r.resolution for r in records}, {"360x640"})
+            self.assertEqual({r.background_type for r in records}, {"th"})
 
             splits = split_by_identity(records, train_ratio=0.6, val_ratio=0.2, seed=42)
             train_ids = {r.subject_id for r in splits["train"]}

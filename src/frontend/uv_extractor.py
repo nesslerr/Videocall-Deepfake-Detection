@@ -122,12 +122,20 @@ class TDDFAV3UVExtractor(UVExtractorBase):
             sys.path.insert(0, str(self.cupid_repo))
 
         try:
+            from cupid import weights as cupid_weights  # type: ignore
             from cupid.uv_extractor import FastestUVExtractor, batch_resize_normalize_pad  # type: ignore
 
-            # Pass weights_dir only if it contains the expected assets; otherwise let cupid.weights auto-resolve
-            w_dir = self.weights_dir
-            if w_dir and not Path(w_dir).exists():
-                w_dir = None
+            # Resolve weights_dir: check directly, then 'assets/' subfolder, else auto-download via HF Hub
+            w_dir: str | None = None
+            if self.weights_dir:
+                candidate = Path(self.weights_dir)
+                marker = cupid_weights.RETINAFACE_FILE
+                if (candidate / marker).exists():
+                    w_dir = str(candidate)
+                elif (candidate / "assets" / marker).exists():
+                    w_dir = str(candidate / "assets")
+                elif (candidate.parent / marker).exists():
+                    w_dir = str(candidate.parent)
             self._extractor = FastestUVExtractor(device=self.device, weights_dir=w_dir)
             self._batch_prep = batch_resize_normalize_pad
         except Exception as exc:
