@@ -68,20 +68,16 @@ def main() -> None:
     else:
         uv_extractor = TDDFAV3UVExtractor(
             cupid_repo=paths["cupid_repo"],
-            tddfa_repo=paths["tddfa_repo"],
             weights_dir=paths["tddfa_weights_dir"],
             device=args.device,
             uv_size=samp["cupid_uv_size"],
         )
-        encoder = FrozenCupidEncoder(
-            uv_size=samp["cupid_uv_size"],
-            patch_size=cupid_cfg["patch_size"],
-            embed_dim=cupid_cfg["embed_dim"],
-            num_layers=cupid_cfg["num_layers"],
-            num_heads=cupid_cfg["num_heads"],
+        encoder = FrozenCupidEncoder.from_cupid_repo(
+            cupid_repo=paths["cupid_repo"],
+            weights_path=paths["cupid_weights"],
+            device=args.device,
             mouth_rows=tuple(cupid_cfg["mouth_patch_rows"]),
             mouth_cols=tuple(cupid_cfg["mouth_patch_cols"]),
-            weights_path=paths["cupid_weights"],
         )
 
     skipped = 0

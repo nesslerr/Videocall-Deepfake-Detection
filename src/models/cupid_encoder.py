@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,9 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 def get_mouth_patch_indices(
@@ -55,7 +59,7 @@ class FrozenCupidEncoder(nn.Module):
     """Frozen CUPID ViT-MAE encoder operating on full (unmasked) 224x224 UV texture maps.
 
     Architecture matches CUPID (arXiv:2606.20302v2):
-    - Input: ``(B, 3, 224, 224)`` UV texture map normalized to ``[0, 1]`` (or ImageNet stats)
+    - Input: ``(B, 3, 224, 224)`` ImageNet-normalized UV texture map
     - Patch size: ``16 x 16`` -> ``196`` patch tokens + ``1`` CLS token = ``197`` tokens
     - Encoder: ``12`` Transformer blocks, ``C = 192``, ``3`` attention heads
     - Always runs in ``eval()`` + ``torch.no_grad()`` without MAE masking.
@@ -85,6 +89,17 @@ class FrozenCupidEncoder(nn.Module):
             col_range=mouth_cols,
         )
 
+        self.register_buffer(
+            "norm_mean",
+            torch.tensor(IMAGENET_MEAN, dtype=torch.float32).view(1, 3, 1, 1),
+            persistent=False,
+        )
+        self.register_buffer(
+            "norm_std",
+            torch.tensor(IMAGENET_STD, dtype=torch.float32).view(1, 3, 1, 1),
+            persistent=False,
+        )
+
         self.external_model = external_model
         if external_model is None:
             self.patch_embed = nn.Conv2d(3, embed_dim, kernel_size=patch_size, stride=patch_size)
@@ -103,15 +118,40 @@ class FrozenCupidEncoder(nn.Module):
             param.requires_grad = False
         self.eval()
 
+    @classmethod
+    def from_cupid_repo(
+        cls,
+        cupid_repo: str | Path,
+        weights_path: str | Path | None = None,
+        device: str = "cuda",
+        mouth_rows: tuple[int, int] = (8, 11),
+        mouth_cols: tuple[int, int] = (4, 9),
+    ) -> "FrozenCupidEncoder":
+        """Load the official ``polimi-ispl/CUPID`` MAE model via ``cupid.mae.load_trained_model``."""
+        repo = Path(cupid_repo)
+        if repo.exists() and str(repo) not in sys.path:
+            sys.path.insert(0, str(repo))
+
+        from cupid import weights as cupid_weights  # type: ignore
+        from cupid.mae import load_trained_model  # type: ignore
+
+        ckpt = str(weights_path) if (weights_path and Path(weights_path).exists()) else cupid_weights.get_cupid_checkpoint(None)
+        cupid_model, _ = load_trained_model(ckpt, device=device)
+        cupid_model.eval()
+        return cls(
+            mouth_rows=mouth_rows,
+            mouth_cols=mouth_cols,
+            external_model=cupid_model,
+        )
+
     def train(self, mode: bool = True) -> "FrozenCupidEncoder":
         # Keep frozen CUPID encoder permanently in eval() mode
         return super().train(False)
 
     def load_cupid_weights(self, weights_path: str | Path) -> dict[str, Any]:
-        """Load pretrained ``cupid_mae.pth`` encoder weights (strict=False to ignore decoder)."""
+        """Fallback loader for standalone CPU tests."""
         ckpt = torch.load(weights_path, map_location="cpu", weights_only=False)
         state = ckpt.get("model", ckpt.get("state_dict", ckpt))
-        # Strip optional 'encoder.' or 'module.' prefixes
         cleaned = {}
         for k, v in state.items():
             key = k
@@ -128,11 +168,12 @@ class FrozenCupidEncoder(nn.Module):
 
     @torch.no_grad()
     def forward_tokens(self, uv_images: torch.Tensor) -> torch.Tensor:
-        """Encode full unmasked UV maps ``(B, 3, H, W)`` into ``(B, 197, 192)`` last-layer tokens."""
+        """Encode full unmasked ImageNet-normalized UV maps ``(B, 3, H, W)`` into ``(B, 197, 192)``."""
         self.eval()
         if self.external_model is not None:
-            out = self.external_model.forward_encoder(uv_images, mask_ratio=0.0)
-            return out[0] if isinstance(out, tuple) else out
+            # Official polimi-ispl/CUPID MAE_Encoder.forward_no_masking returns (T=197, B, C=192)
+            encoded = self.external_model.encoder.forward_no_masking(uv_images)
+            return encoded.permute(1, 0, 2).contiguous()
 
         x = self.patch_embed(uv_images)  # (B, C, 14, 14)
         x = x.flatten(2).transpose(1, 2)  # (B, 196, C)
@@ -197,6 +238,8 @@ class FrozenCupidEncoder(nn.Module):
             batch_idx = valid_indices[start : start + batch_size]
             batch_np = uv_maps_uint8[batch_idx].astype(np.float32) / 255.0
             batch_t = torch.from_numpy(batch_np).permute(0, 3, 1, 2).to(device)
+            # Match polimi-ispl/CUPID pipeline.py: ImageNet normalization on [0, 1] UV maps
+            batch_t = (batch_t.clamp(0.0, 1.0) - self.norm_mean) / self.norm_std
             feats = self.extract_embeddings(batch_t, return_all_patches=return_all_patches)
             cls_out[batch_idx] = feats["cls"].cpu().numpy()
             mouth_out[batch_idx] = feats["mouth_patches"].cpu().numpy()

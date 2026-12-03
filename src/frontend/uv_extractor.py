@@ -1,4 +1,4 @@
-"""Resilient per-frame canonical UV texture map extraction (RetinaFace + 3DDFA-V3)."""
+"""Resilient per-frame & batched GPU canonical UV texture extraction via polimi-ispl/CUPID."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import torch
 
 
 @dataclass
@@ -85,7 +86,6 @@ class MockUVExtractor(UVExtractorBase):
         self._counter += 1
         if self.fail_every_n is not None and (self._counter % self.fail_every_n == 0):
             return None
-        # Deterministic resize/crop proxy without requiring OpenCV
         h, w = frame_rgb.shape[:2]
         y_idx = np.linspace(0, max(0, h - 1), self.uv_size).astype(np.int64)
         x_idx = np.linspace(0, max(0, w - 1), self.uv_size).astype(np.int64)
@@ -93,63 +93,119 @@ class MockUVExtractor(UVExtractorBase):
 
 
 class TDDFAV3UVExtractor(UVExtractorBase):
-    """Adapter around ``polimi-ispl/CUPID`` & ``3DDFA-V3`` on Colab GPU.
+    """Batched GPU UV extractor backed by ``polimi-ispl/CUPID`` (``cupid.uv_extractor.FastestUVExtractor``).
 
-    Lazily imports the cloned external repositories from ``cupid_repo`` / ``tddfa_repo``
-    so this codebase stays lightweight and testable on CPU.
+    Runs RetinaFace -> 106-pt landmarks -> canonical 224x224 alignment -> 3DDFA-V3 UV rendering
+    on GPU in batches, falling back to per-frame extraction if a batch encounters a failed frame.
     """
 
     def __init__(
         self,
         cupid_repo: str | Path,
-        tddfa_repo: str | Path,
+        tddfa_repo: str | Path | None = None,
         weights_dir: str | Path | None = None,
         device: str = "cuda",
         uv_size: int = 224,
+        batch_size: int = 32,
     ) -> None:
         super().__init__(uv_size=uv_size)
         self.cupid_repo = Path(cupid_repo)
-        self.tddfa_repo = Path(tddfa_repo)
-        self.weights_dir = Path(weights_dir) if weights_dir else None
+        self.weights_dir = str(weights_dir) if weights_dir else None
         self.device = device
-        self._backend: Any = None
+        self.batch_size = batch_size
+        self._extractor: Any = None
+        self._batch_prep: Any = None
         self._initialize_backend()
 
     def _initialize_backend(self) -> None:
-        for repo in (self.cupid_repo, self.tddfa_repo):
-            if repo.exists() and str(repo) not in sys.path:
-                sys.path.insert(0, str(repo))
-
-        # Try CUPID's bundled UV pipeline first, then 3DDFA-V3 directly.
-        # Exact class/module names can be adapted in 01_setup_and_smoke_test.ipynb
-        # once polimi-ispl/CUPID is cloned on Colab.
-        try:
-            from uv_extractor import UVExtractor as CupidUVPipeline  # type: ignore
-
-            self._backend = CupidUVPipeline(device=self.device)
-            self._backend_type = "cupid"
-            return
-        except ImportError:
-            pass
+        if self.cupid_repo.exists() and str(self.cupid_repo) not in sys.path:
+            sys.path.insert(0, str(self.cupid_repo))
 
         try:
-            from face_box import face_box  # type: ignore
-            from model.recon import face_model  # type: ignore
+            from cupid.uv_extractor import FastestUVExtractor, batch_resize_normalize_pad  # type: ignore
 
-            self._backend = {"face_box": face_box, "face_model": face_model}
-            self._backend_type = "tddfa_v3"
-            return
-        except ImportError as exc:
+            # Pass weights_dir only if it contains the expected assets; otherwise let cupid.weights auto-resolve
+            w_dir = self.weights_dir
+            if w_dir and not Path(w_dir).exists():
+                w_dir = None
+            self._extractor = FastestUVExtractor(device=self.device, weights_dir=w_dir)
+            self._batch_prep = batch_resize_normalize_pad
+        except Exception as exc:
             raise ImportError(
-                f"Could not import CUPID or 3DDFA-V3 UV extractor from "
-                f"{self.cupid_repo} / {self.tddfa_repo}. "
-                "Run notebooks/01_setup_and_smoke_test.ipynb first to clone external repos."
+                f"Could not initialize CUPID FastestUVExtractor from {self.cupid_repo}. "
+                "Make sure polimi-ispl/CUPID and nvdiffrast are installed (run 01_setup_and_smoke_test.ipynb)."
             ) from exc
 
+    @torch.inference_mode()
+    def _extract_batch_tensor(self, batch_rgb: list[np.ndarray]) -> np.ndarray:
+        """Run CUPID's GPU UV extractor on a batch of same-sized RGB uint8 frames."""
+        frames_np = np.stack(batch_rgb, axis=0)  # (B, H, W, 3) uint8
+        video_frames = torch.from_numpy(frames_np).permute(0, 3, 1, 2).to(self.device)  # (B, 3, H, W)
+        orig_h, orig_w = video_frames.shape[2], video_frames.shape[3]
+
+        transformed_batch, pads = self._batch_prep(video_frames, max_size=self._extractor.max_size)
+        aligned_faces = self._extractor.extract_aligned_faces(
+            video_frames, transformed_batch, pads, orig_h, orig_w
+        )
+        uv = self._extractor.extract_uv(aligned_faces)  # (B, 3, 224, 224) float in [0, 1]
+        uv_uint8 = (uv.clamp(0.0, 1.0) * 255.0).round().to(torch.uint8)
+        return uv_uint8.permute(0, 2, 3, 1).cpu().numpy()  # (B, 224, 224, 3)
+
     def extract_frame_uv(self, frame_rgb: np.ndarray) -> np.ndarray | None:
-        if self._backend_type == "cupid":
-            return self._backend(frame_rgb)
-        raise NotImplementedError(
-            "Direct 3DDFA-V3 fallback hook requires wiring the repo's exact args; "
-            "verify polimi-ispl/CUPID's UV extraction entrypoint in 01_setup_and_smoke_test.ipynb."
+        uv_batch = self._extract_batch_tensor([frame_rgb])
+        if uv_batch is None or len(uv_batch) == 0:
+            return None
+        uv = uv_batch[0]
+        if int(uv.max()) == 0:
+            return None
+        return uv
+
+    def extract_sequence(self, frames_rgb: list[np.ndarray]) -> UVExtractionResult:
+        """Fast GPU batched UV extraction with automatic per-frame fallback on errors."""
+        t0 = time.perf_counter()
+        n_frames = len(frames_rgb)
+        uv_maps = np.zeros((n_frames, self.uv_size, self.uv_size, 3), dtype=np.uint8)
+        valid_mask = np.zeros(n_frames, dtype=np.bool_)
+        failed_indices: list[int] = []
+        errors: Counter[str] = Counter()
+
+        for start in range(0, n_frames, self.batch_size):
+            end = min(start + self.batch_size, n_frames)
+            chunk = frames_rgb[start:end]
+            try:
+                uv_chunk = self._extract_batch_tensor(chunk)
+                if len(uv_chunk) == len(chunk):
+                    for local_i, uv in enumerate(uv_chunk):
+                        g_idx = start + local_i
+                        if int(uv.max()) == 0:
+                            failed_indices.append(g_idx)
+                            errors["no_face_detected"] += 1
+                        else:
+                            uv_maps[g_idx] = uv
+                            valid_mask[g_idx] = True
+                    continue
+            except Exception:  # noqa: BLE001 — fall back to per-frame to isolate bad frames
+                pass
+
+            # Per-frame fallback for this chunk
+            for local_i, frame in enumerate(chunk):
+                g_idx = start + local_i
+                try:
+                    uv = self.extract_frame_uv(frame)
+                    if uv is None:
+                        failed_indices.append(g_idx)
+                        errors["no_face_detected"] += 1
+                    else:
+                        uv_maps[g_idx] = uv
+                        valid_mask[g_idx] = True
+                except Exception as exc:  # noqa: BLE001
+                    failed_indices.append(g_idx)
+                    errors[type(exc).__name__] += 1
+
+        return UVExtractionResult(
+            uv_maps=uv_maps,
+            valid_mask=valid_mask,
+            failed_indices=failed_indices,
+            error_counts=dict(errors),
+            elapsed_sec=time.perf_counter() - t0,
         )
