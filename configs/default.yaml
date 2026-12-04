@@ -34,7 +34,11 @@ cupid:
   mouth_patch_rows: [8, 11]
   mouth_patch_cols: [4, 9]
   extract_batch_size: 64
-  save_full_patches: false   # Set true to cache all 196 patches; false caches CLS + mouth patches (much smaller)
+  save_full_patches: false   # Caches CLS + mouth-region patches (compact ~5 GB for VCF with --skip-train-fakes)
+
+splits:
+  train_ratio: 0.70
+  val_ratio: 0.15            # Remaining 0.15 = held-out test POIs (zero leakage)
 
 temporal_model:
   input_mode: "cls"          # Options: "cls" (192), "mouth_mean" (192), "mouth_flat" (K*192), "cls_and_mouth" (384)

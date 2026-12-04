@@ -32,12 +32,34 @@ def parse_args() -> argparse.Namespace:
 
 
 def _split_cache_paths_by_identity(
+    cache_dir: Path,
     cache_paths: list[Path],
     val_ratio: float = 0.15,
     seed: int = 42,
 ) -> tuple[list[Path], list[Path]]:
-    """Split real-only cached videos into identity-disjoint train/val sets."""
+    """Split real-only cached videos into identity-disjoint train/val sets.
+
+    If ``identity_splits.json`` exists in ``cache_dir``, uses its exact ``train`` and ``val``
+    subject lists so held-out ``test`` subjects are strictly excluded from training.
+    """
     import random
+
+    manifest_path = cache_dir / "identity_splits.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        train_subjs = set(manifest.get("train", []))
+        val_subjs = set(manifest.get("val", []))
+        train_paths, val_paths = [], []
+        for p in cache_paths:
+            meta = load_video_cache(p)["metadata"]
+            if bool(meta.get("is_fake", False)):
+                continue
+            subj = str(meta.get("subject_id", "unknown"))
+            if subj in train_subjs:
+                train_paths.append(p)
+            elif subj in val_subjs:
+                val_paths.append(p)
+        return train_paths, val_paths
 
     subj_to_paths: dict[str, list[Path]] = {}
     for p in cache_paths:
@@ -77,7 +99,7 @@ def main() -> None:
     if not cache_paths:
         raise FileNotFoundError(f"No .npz cache files found in {args.cache_dir}")
 
-    train_paths, val_paths = _split_cache_paths_by_identity(cache_paths, seed=int(cfg["seed"]))
+    train_paths, val_paths = _split_cache_paths_by_identity(Path(args.cache_dir), cache_paths, seed=int(cfg["seed"]))
     samp = cfg["sampling"]
     tm_cfg = cfg["temporal_model"]
     tr_cfg = cfg["training"]

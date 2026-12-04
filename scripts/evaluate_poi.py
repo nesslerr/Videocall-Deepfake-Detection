@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import random
 from collections import defaultdict
 from pathlib import Path
@@ -29,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", type=str, choices=["cupid_single", "temporal_pool", "temporal_transformer"], required=True)
     parser.add_argument("--checkpoint", type=str, default=None, help="Required when mode=temporal_transformer.")
     parser.add_argument("--output-dir", type=str, required=True)
+    parser.add_argument("--all-subjects", action="store_true", help="Evaluate all subjects instead of only test split in identity_splits.json.")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     return parser.parse_args()
 
@@ -69,9 +71,17 @@ def main() -> None:
     eval_cfg = cfg["evaluation"]
     samp = cfg["sampling"]
 
-    cache_paths = sorted(Path(args.cache_dir).glob("*.npz"))
+    cache_dir = Path(args.cache_dir)
+    cache_paths = sorted(cache_dir.glob("*.npz"))
     if not cache_paths:
         raise FileNotFoundError(f"No .npz cache files in {args.cache_dir}")
+
+    allowed_subjects: set[str] | None = None
+    manifest_path = cache_dir / "identity_splits.json"
+    if manifest_path.exists() and not args.all_subjects:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        allowed_subjects = set(manifest.get("test", []))
+        print(f"Using held-out test split from identity_splits.json ({len(allowed_subjects)} POIs).")
 
     model = None
     input_mode = "cls"
@@ -107,6 +117,8 @@ def main() -> None:
     for path in cache_paths:
         data = load_video_cache(path)
         meta = data["metadata"]
+        if allowed_subjects is not None and str(meta["subject_id"]) not in allowed_subjects:
+            continue
         if args.mode == "cupid_single":
             desc = cupid_baseline.extract_video_descriptors(data["cls_tokens"], data["valid_mask"])
         elif args.mode == "temporal_pool":

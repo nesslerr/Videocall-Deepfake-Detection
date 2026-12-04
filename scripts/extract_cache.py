@@ -12,7 +12,7 @@ from tqdm import tqdm
 
 from src.config import load_config
 from src.data.cache_dataset import save_video_cache
-from src.data.datasets import index_deepspeak_v2, index_vcf_dataset
+from src.data.datasets import index_deepspeak_v2, index_vcf_dataset, split_by_identity
 from src.data.sampling import read_video_frames_at_indices
 from src.frontend.uv_extractor import MockUVExtractor, TDDFAV3UVExtractor
 from src.models.cupid_encoder import FrozenCupidEncoder
@@ -26,6 +26,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=str, default=None, help="Override cache output directory.")
     parser.add_argument("--max-videos", type=int, default=None, help="Limit number of videos (smoke test).")
     parser.add_argument("--resume", action="store_true", help="Skip videos whose .npz cache already exists.")
+    parser.add_argument(
+        "--skip-train-fakes",
+        action="store_true",
+        help="Keep all real videos + only fake videos belonging to held-out test subjects (saves ~65% time/storage).",
+    )
     parser.add_argument("--mock", action="store_true", help="Use MockUVExtractor + random CUPID weights (CPU dry run).")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     return parser.parse_args()
@@ -50,6 +55,29 @@ def main() -> None:
     out_dir = Path(args.output_dir or default_out)
     out_dir.mkdir(parents=True, exist_ok=True)
     telemetry_path = out_dir / "extraction_telemetry.jsonl"
+
+    # Compute and persist deterministic identity-disjoint train/val/test split
+    split_cfg = cfg.get("splits", {})
+    splits = split_by_identity(
+        records,
+        train_ratio=float(split_cfg.get("train_ratio", 0.70)),
+        val_ratio=float(split_cfg.get("val_ratio", 0.15)),
+        seed=int(cfg["seed"]),
+    )
+    split_manifest = {
+        k: sorted({r.subject_id for r in v}) for k, v in splits.items()
+    }
+    with open(out_dir / "identity_splits.json", "w", encoding="utf-8") as sf:
+        json.dump(split_manifest, sf, indent=2)
+
+    if args.skip_train_fakes:
+        test_subjects = set(split_manifest["test"])
+        total_before = len(records)
+        records = [r for r in records if (not r.is_fake) or (r.subject_id in test_subjects)]
+        print(
+            f"[--skip-train-fakes] Filtered {total_before} -> {len(records)} videos "
+            f"(all reals + fakes for {len(test_subjects)} test subjects)."
+        )
 
     if args.max_videos is not None:
         records = records[: args.max_videos]
