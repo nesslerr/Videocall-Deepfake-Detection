@@ -83,14 +83,30 @@ Implemented in `src/eval/matching.py`, `src/eval/metrics.py`, and `scripts/evalu
 For each of the 24 held-out test POIs, 6 real videos form the enrollment reference set $\mathcal{D}_{\text{ref}}$ and the remaining 6 real + 48 fake videos (`54` videos per POI, `1,296` total) form the test set:
 
 1. **Per-POI Covariance Whitening:** estimates the covariance matrix $\boldsymbol{\Sigma}_b$ of a subject's reference descriptors $\mathcal{R}_b$ (regularized with $\epsilon = 10^{-4}$) and maps descriptors via:
-   $$\omega_b(\mathbf{z}) = \frac{\boldsymbol{\Sigma}_b^{-1/2} \mathbf{z}}{\|\boldsymbol{\Sigma}_b^{-1/2} \mathbf{z}\|_2}$$
+
+   ```math
+   \omega_b(\mathbf{z}) = \frac{\boldsymbol{\Sigma}_b^{-1/2} \mathbf{z}}{\|\boldsymbol{\Sigma}_b^{-1/2} \mathbf{z}\|_2}
+   ```
+
    This suppresses high-variance nuisance directions (lighting, compression, session shifts) while amplifying low-variance, stable identity directions.
+
 2. **Max-Cosine Matching:** scores a query video $V$ (with window descriptors $\mathcal{Q}_b(V)$) by maximum similarity in whitened space:
-   $$S_b(V; \mathcal{R}_b) = \max_{\mathbf{r} \in \mathcal{R}_b} \max_{\mathbf{q} \in \mathcal{Q}_b(V)} \langle \omega_b(\mathbf{r}), \omega_b(\mathbf{q}) \rangle$$
+
+   ```math
+   S_b(V; \mathcal{R}_b) = \max_{\mathbf{r} \in \mathcal{R}_b} \max_{\mathbf{q} \in \mathcal{Q}_b(V)} \langle \omega_b(\mathbf{r}), \omega_b(\mathbf{q}) \rangle
+   ```
+
 3. **Leave-One-Out (LOO) Z-Score Calibration:** using *only* the subject's genuine reference videos, each video $V_i \in \mathcal{D}_{\text{ref}}$ is scored against the remaining $\mathcal{R}_b^{(-i)}$ to estimate genuine intra-POI mean $\mu_b$ and std $\sigma_b$. Query scores are then converted to z-scores:
-   $$z_b(V) = \frac{S_b(V; \mathcal{R}_b) - \mu_b}{\sigma_b}$$
+
+   ```math
+   z_b(V) = \frac{S_b(V; \mathcal{R}_b) - \mu_b}{\sigma_b}
+   ```
+
 4. **2-Branch Fusion (`fusion_cls_mouth_75f`):** simple arithmetic mean of the LOO-calibrated z-scores from the global `[CLS]` branch and the mouth UV branch:
-   $$z_{\text{fusion}}(V) = \frac{1}{2}\Big(z_{\text{cls}}(V) + z_{\text{mouth}}(V)\Big)$$
+
+   ```math
+   z_{\text{fusion}}(V) = \frac{1}{2}\Big(z_{\text{cls}}(V) + z_{\text{mouth}}(V)\Big)
+   ```
 
 ---
 
