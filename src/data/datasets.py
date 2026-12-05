@@ -219,6 +219,55 @@ def index_deepspeak_v2(
     return records
 
 
+def index_dftimit_dataset(root: str | Path) -> list[VideoRecord]:
+    """Index prepared DeepfakeTIMIT + VidTIMIT videos (HQ or LQ crf40 tier).
+
+    Expected layout produced by ``scripts/prepare_dftimit.py``::
+
+        <root>/
+          real/<subject_id>/<sentence>.mp4
+          fake_lq/<subject_id>/<video>.{avi,mp4}
+          fake_hq/<subject_id>/<video>.{avi,mp4}
+    """
+    root_path = Path(root)
+    if not root_path.exists():
+        raise FileNotFoundError(f"DF-TIMIT root does not exist: {root_path}")
+
+    tier = "lq_c40" if "lq" in root_path.name.lower() else "hq"
+    cat_map = {
+        "real": (False, "real", "vidtimit_real"),
+        "fake_lq": (True, "face_swap", "dftimit_64x64"),
+        "fake_hq": (True, "face_swap", "dftimit_128x128"),
+    }
+
+    records: list[VideoRecord] = []
+    for cat_dir_name, (is_fake, manip_type, gen_method) in cat_map.items():
+        cat_dir = root_path / cat_dir_name
+        if not cat_dir.exists():
+            continue
+        video_files = sorted(
+            p for p in cat_dir.rglob("*") if p.is_file() and p.suffix.lower() in {".mp4", ".avi", ".mov", ".mkv"}
+        )
+        for vp in video_files:
+            subject_id = vp.parent.name
+            video_id = f"{tier}__{cat_dir_name}__{subject_id}__{vp.stem}"
+            records.append(
+                VideoRecord(
+                    video_id=video_id,
+                    path=str(vp),
+                    dataset="dftimit",
+                    subject_id=subject_id,
+                    is_fake=is_fake,
+                    manipulation_type=manip_type,
+                    gen_method=gen_method,
+                    compression=tier,
+                    resolution="512x384",
+                    background_type="studio",
+                )
+            )
+    return records
+
+
 def split_by_identity(
     records: list[VideoRecord],
     train_ratio: float = 0.7,

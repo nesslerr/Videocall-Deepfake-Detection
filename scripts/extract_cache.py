@@ -12,7 +12,7 @@ from tqdm import tqdm
 
 from src.config import load_config
 from src.data.cache_dataset import save_video_cache
-from src.data.datasets import index_deepspeak_v2, index_vcf_dataset, split_by_identity
+from src.data.datasets import index_deepspeak_v2, index_dftimit_dataset, index_vcf_dataset, split_by_identity
 from src.data.sampling import read_video_frames_at_indices
 from src.frontend.uv_extractor import MockUVExtractor, TDDFAV3UVExtractor
 from src.models.cupid_encoder import FrozenCupidEncoder
@@ -21,7 +21,7 @@ from src.models.cupid_encoder import FrozenCupidEncoder
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Extract UV maps and cache frozen CUPID embeddings.")
     parser.add_argument("--config", type=str, default="configs/default.yaml")
-    parser.add_argument("--dataset", type=str, choices=["vcf", "deepspeak"], required=True)
+    parser.add_argument("--dataset", type=str, choices=["vcf", "deepspeak", "dftimit"], required=True)
     parser.add_argument("--data-root", type=str, default=None, help="Override dataset root directory.")
     parser.add_argument("--output-dir", type=str, default=None, help="Override cache output directory.")
     parser.add_argument("--max-videos", type=int, default=None, help="Limit number of videos (smoke test).")
@@ -47,6 +47,12 @@ def main() -> None:
         data_root = Path(args.data_root or paths["vcf_root"])
         records = index_vcf_dataset(data_root)
         default_out = Path(paths["cache_dir"]) / "vcf_dataset"
+    elif args.dataset == "dftimit":
+        if not args.data_root:
+            raise ValueError("--data-root is required when --dataset dftimit")
+        data_root = Path(args.data_root)
+        records = index_dftimit_dataset(data_root)
+        default_out = Path(paths["cache_dir"]) / f"dftimit_{data_root.name}"
     else:
         data_root = Path(args.data_root or paths["deepspeak_root"])
         records = index_deepspeak_v2(data_root)

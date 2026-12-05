@@ -21,7 +21,7 @@ import torch
 from tqdm import tqdm
 
 from src.config import load_config
-from src.data.datasets import VideoRecord, index_vcf_dataset
+from src.data.datasets import VideoRecord, index_dftimit_dataset, index_vcf_dataset
 from src.eval.metrics import evaluate_stratified
 from src.eval.plotting import plot_stratified_bars
 
@@ -29,8 +29,10 @@ from src.eval.plotting import plot_stratified_bars
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate official polimi-ispl/MOTIF baseline on VCF test POIs.")
     parser.add_argument("--config", type=str, default="configs/default.yaml")
-    parser.add_argument("--data-root", type=str, required=True, help="Local extracted VCF dataset root.")
-    parser.add_argument("--splits-file", type=str, required=True, help="Path to identity_splits.json.")
+    parser.add_argument("--dataset", type=str, choices=["vcf", "dftimit"], default="vcf")
+    parser.add_argument("--data-root", type=str, required=True, help="Local extracted dataset root.")
+    parser.add_argument("--splits-file", type=str, default=None, help="Path to identity_splits.json (not needed with --all-subjects).")
+    parser.add_argument("--all-subjects", action="store_true", help="Evaluate all subjects (zero-shot cross-dataset).")
     parser.add_argument(
         "--reference-scores-csv",
         type=str,
@@ -258,12 +260,16 @@ def main() -> None:
     cfg = load_config(args.config)
     eval_cfg = cfg["evaluation"]
 
-    manifest = json.loads(Path(args.splits_file).read_text(encoding="utf-8"))
-    test_subjects = set(manifest.get("test", []))
-    if not test_subjects:
-        raise ValueError(f"No 'test' subjects found in {args.splits_file}")
-
-    records = index_vcf_dataset(args.data_root)
+    records = index_dftimit_dataset(args.data_root) if args.dataset == "dftimit" else index_vcf_dataset(args.data_root)
+    if args.all_subjects:
+        test_subjects = {r.subject_id for r in records}
+    else:
+        if not args.splits_file:
+            raise ValueError("--splits-file is required unless --all-subjects is set.")
+        manifest = json.loads(Path(args.splits_file).read_text(encoding="utf-8"))
+        test_subjects = set(manifest.get("test", []))
+        if not test_subjects:
+            raise ValueError(f"No 'test' subjects found in {args.splits_file}")
     partitions = _select_ref_and_test_records(
         records=records,
         test_subjects=test_subjects,
