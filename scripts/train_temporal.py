@@ -133,6 +133,7 @@ def main() -> None:
     )
 
     val_loader = None
+    val_sampler = None
     if val_paths:
         val_ds = CachedWindowDataset(
             cache_paths=val_paths,
@@ -143,7 +144,23 @@ def main() -> None:
             real_only=True,
         )
         if len(val_ds) > 0:
-            val_loader = DataLoader(val_ds, batch_size=64, shuffle=False, num_workers=2)
+            val_sampler = IdentityBalancedBatchSampler(
+                dataset=val_ds,
+                num_identities=int(tr_cfg["num_identities_per_batch"]),
+                videos_per_identity=int(tr_cfg["videos_per_identity"]),
+                windows_per_video=int(tr_cfg["windows_per_video"]),
+                seed=int(cfg["seed"]) + 1000,
+            )
+            if len(val_sampler) > 0:
+                val_loader = DataLoader(
+                    val_ds,
+                    batch_sampler=val_sampler,
+                    num_workers=int(tr_cfg["num_workers"]),
+                    pin_memory=(args.device != "cpu"),
+                )
+            else:
+                val_sampler = None
+                val_loader = DataLoader(val_ds, batch_size=64, shuffle=False, num_workers=2)
 
     model = TemporalTransformer(
         input_dim=input_dim,
@@ -181,9 +198,18 @@ def main() -> None:
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=lr_lambda)
 
     precision = str(tr_cfg.get("precision", "fp32")).lower()
+    if args.device.startswith("cuda") and precision == "bf16" and not torch.cuda.is_bf16_supported():
+        print("[train_temporal] GPU does not support bf16; falling back to fp16.")
+        precision = "fp16"
     use_amp = args.device.startswith("cuda") and precision in {"bf16", "fp16"}
     amp_dtype = torch.bfloat16 if precision == "bf16" else torch.float16
     scaler = torch.amp.GradScaler("cuda", enabled=(use_amp and precision == "fp16"))
+
+    print(
+        f"[{exp_name}] device={args.device}, precision={precision}, "
+        f"train_videos={len(train_paths)} ({len(train_ds)} windows, {len(sampler)} batches/ep), "
+        f"val_videos={len(val_paths)} ({len(val_ds) if val_paths else 0} windows)"
+    )
 
     best_val_loss = float("inf")
     patience_counter = 0
@@ -219,16 +245,19 @@ def main() -> None:
 
         val_loss = train_loss
         if val_loader is not None:
+            if val_sampler is not None:
+                val_sampler.set_epoch(0)
             model.eval()
             val_sum = 0.0
             val_steps = 0
             with torch.no_grad():
                 for batch in val_loader:
-                    feats = batch["features"].to(args.device)
-                    vmask = batch["valid_mask"].to(args.device)
-                    labels = batch["subject_label"].to(args.device)
-                    out = model(feats, valid_mask=vmask, apply_masking=False)
-                    loss, _ = criterion(out["layer_embeddings"], labels)
+                    feats = batch["features"].to(args.device, non_blocking=True)
+                    vmask = batch["valid_mask"].to(args.device, non_blocking=True)
+                    labels = batch["subject_label"].to(args.device, non_blocking=True)
+                    with torch.amp.autocast(device_type="cuda", dtype=amp_dtype, enabled=use_amp):
+                        out = model(feats, valid_mask=vmask, apply_masking=False)
+                        loss, _ = criterion(out["layer_embeddings"], labels)
                     val_sum += float(loss.item())
                     val_steps += 1
             val_loss = val_sum / max(1, val_steps)
