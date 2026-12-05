@@ -29,6 +29,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cache-dir", type=str, required=True)
     parser.add_argument("--mode", type=str, choices=["cupid_single", "temporal_pool", "temporal_transformer"], required=True)
     parser.add_argument("--checkpoint", type=str, default=None, help="Required when mode=temporal_transformer.")
+    parser.add_argument("--tag", type=str, default=None, help="Output filename tag (defaults to checkpoint experiment_name or mode).")
     parser.add_argument("--output-dir", type=str, required=True)
     parser.add_argument("--all-subjects", action="store_true", help="Evaluate all subjects instead of only test split in identity_splits.json.")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
@@ -85,6 +86,9 @@ def main() -> None:
 
     model = None
     input_mode = "cls"
+    eval_window_length = int(samp["window_length"])
+    eval_window_stride = int(samp["window_stride"])
+    run_tag = args.tag or args.mode
     if args.mode == "temporal_transformer":
         if not args.checkpoint:
             raise ValueError("--checkpoint is required for mode=temporal_transformer")
@@ -92,11 +96,15 @@ def main() -> None:
         ckpt_cfg = ckpt["config"]
         tm_cfg = ckpt_cfg["temporal_model"]
         input_mode = str(tm_cfg["input_mode"])
+        eval_window_length = int(ckpt_cfg["sampling"]["window_length"])
+        eval_window_stride = int(ckpt_cfg["sampling"]["window_stride"])
+        if args.tag is None:
+            run_tag = str(ckpt_cfg.get("experiment_name", args.mode))
         sample_cache = load_video_cache(cache_paths[0])
         input_dim = int(build_frame_features(sample_cache, input_mode=input_mode).shape[-1])
         model = TemporalTransformer(
             input_dim=input_dim,
-            max_seq_len=int(ckpt_cfg["sampling"]["window_length"]),
+            max_seq_len=eval_window_length,
             hidden_dim=int(tm_cfg["hidden_dim"]),
             num_layers=int(tm_cfg["num_layers"]),
             num_heads=int(tm_cfg["num_heads"]),
@@ -131,8 +139,8 @@ def main() -> None:
                 model,
                 feats,
                 data["valid_mask"],
-                window_length=int(samp["window_length"]),
-                stride=int(samp["window_stride"]),
+                window_length=eval_window_length,
+                stride=eval_window_stride,
                 device=args.device,
             )
         by_subject[str(meta["subject_id"])].append({"meta": meta, "descriptors": desc})
@@ -184,10 +192,11 @@ def main() -> None:
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     df_scores = pd.DataFrame(score_rows)
-    df_scores.to_csv(out_dir / f"scores_{args.mode}.csv", index=False)
+    df_scores.to_csv(out_dir / f"scores_{run_tag}.csv", index=False)
 
     stratified = evaluate_stratified(df_scores)
-    stratified.to_csv(out_dir / f"metrics_{args.mode}.csv", index=False)
+    stratified.to_csv(out_dir / f"metrics_{run_tag}.csv", index=False)
+    print(f"=== {run_tag} ===")
     print(stratified[["axis", "slice", "AUC_poi", "BA_poi", "AUC", "BA", "num_videos"]].to_string(index=False))
 
     for axis in ("compression", "resolution", "background_type", "manipulation_type"):
@@ -196,7 +205,7 @@ def main() -> None:
                 stratified,
                 axis=axis,
                 metric="AUC_poi",
-                save_path=out_dir / f"{args.mode}_auc_poi_by_{axis}.png",
+                save_path=out_dir / f"{run_tag}_auc_poi_by_{axis}.png",
             )
 
 
