@@ -57,7 +57,7 @@ def _encode_jpg_folder_to_mp4(frame_dir: Path, dst_mp4: Path, fps: int = 25) -> 
             [
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                 "-f", "concat", "-safe", "0", "-i", str(list_file),
-                "-vsync", "vfr", "-r", str(fps),
+                "-r", str(fps),
                 "-c:v", "libx264", "-crf", "18", "-preset", "fast",
                 "-pix_fmt", "yuv420p", "-an", str(dst_mp4),
             ]
