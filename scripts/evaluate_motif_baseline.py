@@ -111,6 +111,11 @@ class MotifBaselineAdapter:
         if self._score_method is None:
             pub = [m for m in dir(self.pipeline) if not m.startswith("_")]
             raise AttributeError(f"Could not locate scoring method on MotifPipeline. Public attrs: {pub}")
+        print(
+            f"[MotifBaselineAdapter] ref_method={getattr(self._ref_method, '__name__', None)}"
+            f"{inspect.signature(self._ref_method) if self._ref_method else ''}, "
+            f"score_method={self._score_method.__name__}{inspect.signature(self._score_method)}"
+        )
 
     def _find_method(self, names: tuple[str, ...]):
         for name in names:
@@ -297,13 +302,13 @@ def main() -> None:
             if not pending:
                 continue
 
-            ref_paths = [r.video_path for r in ref_recs]
+            ref_paths = [r.path for r in ref_recs]
             ref_save = motif_cache_dir / f"ref_{subj}.npz"
             ref_handle = adapter.extract_reference(ref_paths, save_path=ref_save)
 
             for rec in tqdm(pending, desc=f"POI {subj[:8]}", leave=False):
                 try:
-                    scores = adapter.score_video(ref_handle, rec.video_path)
+                    scores = adapter.score_video(ref_handle, rec.path)
                     row = {
                         "video_id": rec.video_id,
                         "subject_id": rec.subject_id,
