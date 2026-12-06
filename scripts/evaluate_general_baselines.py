@@ -228,10 +228,12 @@ class LipForensicsEvaluator:
         from models.spatiotemporal_net import get_model  # type: ignore[import-not-found]
 
         # LipForensics' get_model() loads './models/configs/lrw_resnet18_mstcn.json' relative to CWD
+        # and passes `device` to `storage.cuda(device)` which requires int (0) in PyTorch 2.6+
         prev_cwd = os.getcwd()
         try:
             os.chdir(repo)
-            self.model = get_model(weights_forgery_path=str(weights_path)).to(device).eval()
+            gpu_idx = 0 if device.startswith("cuda") else None
+            self.model = get_model(weights_forgery_path=str(weights_path), device=gpu_idx).to(device).eval()
         finally:
             os.chdir(prev_cwd)
 
