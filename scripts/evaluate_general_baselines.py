@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -226,7 +227,13 @@ class LipForensicsEvaluator:
 
         from models.spatiotemporal_net import get_model  # type: ignore[import-not-found]
 
-        self.model = get_model(weights_forgery_path=str(weights_path)).to(device).eval()
+        # LipForensics' get_model() loads './models/configs/lrw_resnet18_mstcn.json' relative to CWD
+        prev_cwd = os.getcwd()
+        try:
+            os.chdir(repo)
+            self.model = get_model(weights_forgery_path=str(weights_path)).to(device).eval()
+        finally:
+            os.chdir(prev_cwd)
 
     @torch.no_grad()
     def score_video(self, video_path: str, cropper: _FaceAndMouthCropper, clip_len: int = 25) -> float:
