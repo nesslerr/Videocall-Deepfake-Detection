@@ -225,6 +225,22 @@ $$
 
 ---
 
+### 5.4 Single-GPU End-to-End Inference Time Benchmark (`NVIDIA L4`, 100 × 10 s VCF Videos)
+
+To compare computational cost fairly on identical hardware (Notebook `07_benchmark_inference_time.ipynb`, `scripts/benchmark_inference_time.py`), all 5 pipelines were timed end-to-end from the **exact same 100 raw 10-second VCF `.mp4` files** (spanning all resolutions `270×480` to `1080×1920` and compressions `raw`/`c23`/`c40`) on a single **NVIDIA L4** GPU after 1 warmup clip, with POI reference sets pre-enrolled once:
+
+| Model | Frames / Video | Mean (s) | Std (s) | Median (s) | Min (s) | Max (s) | Real-Time Factor (10 s clip) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cupid_single`** | 10 | **0.683** | **0.521** | **0.467** | **0.289** | **3.614** | **14.64×** |
+| **`motif_pure`** *(official)* | 250 | 5.558 | 1.281 | 4.957 | 4.637 | 10.611 | 1.80× |
+| **`temporal_pool`** | 250 | 4.735 | 0.656 | 4.353 | 4.212 | 6.060 | 2.11× |
+| **`temporal_cls_75f`** | 250 | 4.746 | 0.656 | 4.364 | 4.224 | 6.071 | 2.11× |
+| **`fusion_cls_mouth_75f`** | 250 | 4.758 | 0.657 | 4.376 | 4.235 | 6.082 | 2.10× *(TT heads: 23.5 ms)* |
+
+> **Methodological note on `cupid_single` vs. CUPID Table III:** In the original CUPID paper (Table III, GPU model not specified), `cupid_single` reports `0.155 ± 0.043 s/video` on DeepSpeak. In our benchmark on VCF, `cupid_single` averages `0.683 ± 0.521 s` (median `0.467 s`, min `0.289 s`, max `3.614 s`) because we time the **full raw-MP4 pipeline** including OpenCV random seeking (`cv2.VideoCapture.set`) in Full-HD `1080×1920` H.264 videos (which adds ~1–2 s of CPU keyframe decoding on high-resolution clips). Because all 5 models above are timed end-to-end from the exact same 100 raw `.mp4` files on the same NVIDIA L4, their relative comparison is strictly apples-to-apples.
+
+---
+
 ## 6. Key Scientific Takeaways and Discussion
 
 1. **Our CUPID+MOTIF hybrid outperforms BOTH official `cupid_single` and official `motif_pure` on VCF `AUC_poi` and overall `Mean AUC_poi`:**
@@ -238,9 +254,10 @@ $$
 4. **Effect of training scale on cross-dataset threshold calibration (`BA` / `BA_gap`):**
    - While our `temporal_cls_75f` achieves near-perfect zero-shot per-POI ranking on DF-TIMIT (**`100.00%` HQ / `99.97%` LQ `AUC_poi`**), official **`motif_pure`** achieves tighter shared-threshold **`BA`** (**`95.62%`** on VCF, **`99.92%` / `99.53%`** on DF-TIMIT HQ/LQ) because its Temporal Transformers were pretrained on **5,994 diverse VoxCeleb2 identities** (~50× more identities than our 112 VCF training identities).
    - Likewise, **`temporal_pool`** (zero VCF-trained parameters, relying solely on CUPID's 5,994-ID pretrained ViT-MAE + MOTIF whitening/LOO) retains **`100.00%` `AUC_poi` / `98.75%` `BA`** on DF-TIMIT LQ, confirming that training the Temporal Transformer on a larger multi-identity real corpus (e.g., DeepSpeak v2 or a VoxCeleb2 subset) is the main lever to close the cross-dataset `BA` calibration gap.
-5. **Latency vs. accuracy (`75f` vs `25f`) and next steps:**
-   - 3-second windows (`75f`) consistently beat 1-second windows (`25f`) on both VCF (`99.36%` vs `98.90%` `AUC_poi`) and DF-TIMIT (`100.00%` vs `99.94%`), while `25f` remains a strong low-latency trade-off (`99.59%` `Mean AUC_poi` at 3× lower latency).
-   - Because both VCF and DF-TIMIT contain **face-swap only** manipulations, evaluating these exact models on **DeepSpeak v2** (once access is granted) — which introduces modern **Lip-Sync** and **Reenactment** manipulations — will be the decisive test for temporal mouth dynamics.
+5. **Latency, throughput, and next steps:**
+   - **Faster & more predictable than official `motif_pure`:** on a single NVIDIA L4, our full 2-branch **`fusion_cls_mouth_75f` (`4.76 ± 0.66 s`, `2.10×` real-time)** is **14.4% faster**, has **~2× lower variance**, and **43% lower worst-case latency** (`6.08 s` vs. `10.61 s`) than official **`motif_pure` (`5.56 ± 1.28 s`, `1.80×` real-time)**. Both 12-layer Temporal Transformers + whitening/LOO/fusion add only **`23.5 ms` (0.49% of total runtime)** on top of the UV+CUPID frontend.
+   - **Window latency (`75f` vs `25f`):** 3-second windows (`75f`) consistently beat 1-second windows (`25f`) on both VCF (`99.36%` vs `98.90%` `AUC_poi`) and DF-TIMIT (`100.00%` vs `99.94%`), while `25f` remains a strong low-latency trade-off (`99.59%` `Mean AUC_poi` at 3× lower initial decision latency).
+   - **Next step (`DeepSpeak v2`):** because both VCF and DF-TIMIT contain **face-swap only** manipulations, evaluating these exact models on **DeepSpeak v2** (once access is granted) — which introduces modern **Lip-Sync** and **Reenactment** manipulations — will be the decisive test for temporal mouth dynamics.
 
 ---
 
@@ -252,9 +269,9 @@ $$
   - `src/frontend/uv_extractor.py`
   - `src/models/` (`cupid_encoder.py`, `temporal_transformer.py`, `losses.py`, `baselines.py`)
   - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`)
-- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/prepare_dftimit.py`
-- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `06_cross_dataset_dftimit.ipynb`
+- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`
+- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `07_benchmark_inference_time.ipynb`
 - **Google Drive outputs (`.../Videocall-Deepfake-Detection/`):**
   - Caches & splits: `cache/{vcf_dataset, dftimit_hq, dftimit_lq}/`
   - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
-  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/` and master table `results/all_datasets_summary.csv`
+  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, and master table `results/all_datasets_summary.csv`

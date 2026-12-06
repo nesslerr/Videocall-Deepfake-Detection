@@ -20,6 +20,7 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 
 - **Best overall `AUC_poi`:** `temporal_cls_75f` achieves **99.36%** on VCF and **99.78%** mean `AUC_poi` across all 3 benchmarks, outperforming both official `cupid_single` and `motif_pure`.
 - **UV mouth texture vs. 3D lip geometry:** on VCF, our `temporal_mouth_75f` achieves **99.06%** `AUC_poi` (and **99.50%** under heavy `c40` compression) vs. official `motif_mouth` at **92.80%** (**85.42%** on `c40`).
+- **End-to-end speed (`NVIDIA L4`, 100 × 10 s VCF videos):** our full 2-branch `fusion_cls_mouth_75f` runs in **4.76 ± 0.66 s** (**2.10× real-time**, Temporal Transformer heads = **23.5 ms**), **14.4% faster** and with ~2× lower variance than official `motif_pure` (**5.56 ± 1.28 s**, **1.80× real-time**), while `cupid_single` (10f) runs in **0.68 ± 0.52 s** (**14.64× real-time**).
 
 ## Repository Layout
 
@@ -38,14 +39,16 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 │   ├── train_temporal.py                    # Stage 3: Real-only Temporal Transformer training
 │   ├── evaluate_poi.py                      # Stage 4: Stratified POI & dataset-level evaluation
 │   ├── evaluate_motif_baseline.py           # Official polimi-ispl/MOTIF baseline evaluation (resumable)
-│   └── prepare_dftimit.py                   # Prepare DF-TIMIT HQ (25 FPS) & LQ (H.264 crf40) on local SSD
+│   ├── prepare_dftimit.py                   # Prepare DF-TIMIT HQ (25 FPS) & LQ (H.264 crf40) on local SSD
+│   └── benchmark_inference_time.py          # Single-GPU end-to-end inference time benchmark (100 VCF videos)
 ├── notebooks/                               # Thin Colab Pro (T4/L4/A100) runner notebooks
 │   ├── 01_setup_and_smoke_test.ipynb
 │   ├── 02_extract_uv_and_cupid_cache.ipynb
 │   ├── 03_train_temporal_transformer.ipynb
 │   ├── 04_evaluate_and_visualize.ipynb
 │   ├── 05_evaluate_motif_baseline.ipynb
-│   └── 06_cross_dataset_dftimit.ipynb
+│   ├── 06_cross_dataset_dftimit.ipynb
+│   └── 07_benchmark_inference_time.ipynb
 ├── tests/                                   # Local CPU unit tests
 ├── RESULTS_AND_EXPERIMENTS.md               # Complete experimental report, tables, and scientific analysis
 ├── CUPID.md                                 # Reference summary of CUPID (arXiv:2606.20302v2)
@@ -79,4 +82,4 @@ MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/
    python -m unittest discover -s tests -v
    ```
 2. **Colab Pro (T4 / L4 / A100):**
-   Open the notebooks directly from GitHub in order (`01` → `06`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.
+   Open the notebooks directly from GitHub in order (`01` → `07`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.
