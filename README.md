@@ -33,14 +33,15 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 │   ├── data/                                # VCF, DF-TIMIT & DeepSpeak v2 indexers, FPS resampling, cached dataset & sampler
 │   ├── frontend/                            # Resilient 3DDFA-V3 / RetinaFace UV extractor (+ CPU mock)
 │   ├── models/                              # Frozen CUPID ViT-MAE, Temporal Transformer, NT-Xent + MS Miner, baselines
-│   └── eval/                                # Per-POI whitening, LOO calibration, AUC / BA_max, stratified plots
+│   └── eval/                                # Per-POI whitening, LOO calibration, AUC / BA_max, plots, UV interpretability
 ├── scripts/                                 # Resumable CLI entrypoints invoked by Colab notebooks
 │   ├── extract_cache.py                     # Stage 1-2: UV extraction & frozen CUPID embedding cache
 │   ├── train_temporal.py                    # Stage 3: Real-only Temporal Transformer training
 │   ├── evaluate_poi.py                      # Stage 4: Stratified POI & dataset-level evaluation
 │   ├── evaluate_motif_baseline.py           # Official polimi-ispl/MOTIF baseline evaluation (resumable)
 │   ├── prepare_dftimit.py                   # Prepare DF-TIMIT HQ (25 FPS) & LQ (H.264 crf40) on local SSD
-│   └── benchmark_inference_time.py          # Single-GPU end-to-end inference time benchmark (100 VCF videos)
+│   ├── benchmark_inference_time.py          # Single-GPU end-to-end inference time benchmark (100 VCF videos)
+│   └── visualize_interpretability.py        # Multi-frame 25 FPS UV residual filmstrips, curves & MP4 video
 ├── notebooks/                               # Thin Colab Pro (T4/L4/A100) runner notebooks
 │   ├── 01_setup_and_smoke_test.ipynb
 │   ├── 02_extract_uv_and_cupid_cache.ipynb
@@ -48,7 +49,8 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 │   ├── 04_evaluate_and_visualize.ipynb
 │   ├── 05_evaluate_motif_baseline.ipynb
 │   ├── 06_cross_dataset_dftimit.ipynb
-│   └── 07_benchmark_inference_time.ipynb
+│   ├── 07_benchmark_inference_time.ipynb
+│   └── 08_spatiotemporal_interpretability.ipynb
 ├── tests/                                   # Local CPU unit tests
 ├── RESULTS_AND_EXPERIMENTS.md               # Complete experimental report, tables, and scientific analysis
 ├── CUPID.md                                 # Reference summary of CUPID (arXiv:2606.20302v2)
@@ -82,4 +84,4 @@ MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/
    python -m unittest discover -s tests -v
    ```
 2. **Colab Pro (T4 / L4 / A100):**
-   Open the notebooks directly from GitHub in order (`01` → `07`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.
+   Open the notebooks directly from GitHub in order (`01` → `08`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.

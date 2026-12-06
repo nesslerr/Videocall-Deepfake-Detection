@@ -241,6 +241,21 @@ To compare computational cost fairly on identical hardware (Notebook `07_benchma
 
 ---
 
+### 5.5 Spatio-Temporal Interpretability & Critical Visual Diagnosis (`Notebook 08`)
+
+To extend CUPID's single-frame interpretability to full videos, we implemented per-frame canonical UV residual decoding across all **250 consecutive 25 FPS frames** (`src/eval/interpretability.py`, `scripts/visualize_interpretability.py`, `notebooks/08_spatiotemporal_interpretability.ipynb`), computing $\mathbf{M}_t = |\mathbf{U}_t^{(\mathcal{T})} - \mathbf{U}^{(\mathcal{R})}|$ for a genuine vs. Deep-Live-Cam fake test video of the same held-out test POI (`0296bcc0`, `c23`, `1080×1920`):
+
+- **Spatial localization (`filmstrip_0296bcc0.png`):** On a shared color scale (`0.00–0.17`), the interior of the genuine UV map remains almost completely dark (`~0.00–0.02`) across all timestamps, whereas the Deep-Live-Cam fake activates consistently over the **eyebrows/eyes**, **cheeks/nose bridge**, and **upper lip / mouth contour** inside the cyan mouth box.
+- **Temporal anomaly localization (`temporal_curves_0296bcc0.png`):**
+  - Full-face UV residual energy stays cleanly higher for Fake (`0.030–0.047`) than Real (`0.017–0.032`) over 0–10 s, with clear temporal peaks during wide mouth opening / head movement (`t ≈ 2.0 s`) and `t = 8–10 s`.
+  - **Mouth-region UV residual energy** (`rows [8,11], cols [4,9]`) achieves **100% frame-by-frame separation across all 250 consecutive frames** with zero overlap (`Real: 0.010–0.025` vs. `Fake: 0.025–0.042`).
+  - Per-window 2-branch Temporal Transformer LOO z-scores sit near the genuine baseline (`z ≈ +2`) for Real vs. `z ≈ -118 to -130` for Fake across all 6 overlapping 3-second windows.
+- **Critical Visual Diagnosis from the 25 FPS UV Video (`spatiotemporal_0296bcc0.mp4`):**
+  - Watching the unwrapped canonical UV video over time reveals an essential geometric limitation: **because 3DDFA-V3 canonical UV unwrapping deliberately factors out head pose and 3D expression geometry, almost nothing moves spatially inside the UV map across consecutive frames** — only subtle inner-mouth/teeth visibility, illumination/shading, blinking, and deepfake blending flicker vary over time.
+  - This visual finding **directly explains our quantitative `temporal_pool` ablation**: **roughly 95% of the gain over `cupid_single` (`96.44% → 99.22%` `AUC_poi` and `94.05% → 99.10%` dataset `AUC` on VCF)** comes from **dense 250-frame temporal averaging (denoising low-res/H.264 per-frame jitter) + MOTIF's per-POI covariance whitening and LOO calibration**, rather than the 12-layer Temporal Transformer learning complex motion dynamics in UV space (`temporal_cls_75f` adds only `+0.14%` `AUC_poi` over zero-training `temporal_pool`).
+
+---
+
 ## 6. Key Scientific Takeaways and Discussion
 
 1. **Our CUPID+MOTIF hybrid outperforms BOTH official `cupid_single` and official `motif_pure` on VCF `AUC_poi` and overall `Mean AUC_poi`:**
@@ -254,10 +269,11 @@ To compare computational cost fairly on identical hardware (Notebook `07_benchma
 4. **Effect of training scale on cross-dataset threshold calibration (`BA` / `BA_gap`):**
    - While our `temporal_cls_75f` achieves near-perfect zero-shot per-POI ranking on DF-TIMIT (**`100.00%` HQ / `99.97%` LQ `AUC_poi`**), official **`motif_pure`** achieves tighter shared-threshold **`BA`** (**`95.62%`** on VCF, **`99.92%` / `99.53%`** on DF-TIMIT HQ/LQ) because its Temporal Transformers were pretrained on **5,994 diverse VoxCeleb2 identities** (~50× more identities than our 112 VCF training identities).
    - Likewise, **`temporal_pool`** (zero VCF-trained parameters, relying solely on CUPID's 5,994-ID pretrained ViT-MAE + MOTIF whitening/LOO) retains **`100.00%` `AUC_poi` / `98.75%` `BA`** on DF-TIMIT LQ, confirming that training the Temporal Transformer on a larger multi-identity real corpus (e.g., DeepSpeak v2 or a VoxCeleb2 subset) is the main lever to close the cross-dataset `BA` calibration gap.
-5. **Latency, throughput, and next steps:**
+5. **Why `temporal_pool` is so strong — and the most principled architectural direction:**
+   - **What actually drives the gain on video-call face-swaps:** Combining visual inspection of `spatiotemporal_0296bcc0.mp4` with the `temporal_pool` control ablation shows that **most of the `+2.8%` `AUC_poi` / `+5.0%` dataset `AUC` jump over `cupid_single`** comes from **dense temporal aggregation (250 frames vs. 10) + MOTIF per-POI whitening & LOO calibration**, because canonical UV unwrapping removes most geometric motion before the Temporal Transformer ever sees the sequence. Remarkably, this zero-training **`temporal_pool`** pipeline runs **14.8% faster than official `motif_pure` (`4.73 s` vs. `5.56 s`)** while beating both official `cupid_single` and `motif_pure` on VCF (`99.22%` `AUC_poi`) and achieving the **#1 `Mean BA_poi` (`99.71%`)** across all 3 benchmarks.
    - **Faster & more predictable than official `motif_pure`:** on a single NVIDIA L4, our full 2-branch **`fusion_cls_mouth_75f` (`4.76 ± 0.66 s`, `2.10×` real-time)** is **14.4% faster**, has **~2× lower variance**, and **43% lower worst-case latency** (`6.08 s` vs. `10.61 s`) than official **`motif_pure` (`5.56 ± 1.28 s`, `1.80×` real-time)**. Both 12-layer Temporal Transformers + whitening/LOO/fusion add only **`23.5 ms` (0.49% of total runtime)** on top of the UV+CUPID frontend.
    - **Window latency (`75f` vs `25f`):** 3-second windows (`75f`) consistently beat 1-second windows (`25f`) on both VCF (`99.36%` vs `98.90%` `AUC_poi`) and DF-TIMIT (`100.00%` vs `99.94%`), while `25f` remains a strong low-latency trade-off (`99.59%` `Mean AUC_poi` at 3× lower initial decision latency).
-   - **Next step (`DeepSpeak v2`):** because both VCF and DF-TIMIT contain **face-swap only** manipulations, evaluating these exact models on **DeepSpeak v2** (once access is granted) — which introduces modern **Lip-Sync** and **Reenactment** manipulations — will be the decisive test for temporal mouth dynamics.
+   - **Principled next step (Appearance + 3D Geometry Fusion & `DeepSpeak v2`):** Because canonical UV maps **preserve appearance/texture** (highly robust under `c40`) while **discarding 3D pose/expression motion**, and MOTIF's 3DMM branches **preserve 3D temporal geometry** while **discarding pixel appearance**, the most principled hybrid architecture is a **true cross-modal fusion of UV appearance (`temporal_pool` / `temporal_cls_75f`) + 3DMM temporal geometry (`motif_pure`)**, evaluated on **DeepSpeak v2** (once access is granted) where **Lip-Sync** and **Reenactment** manipulations directly test temporal motion dynamics.
 
 ---
 
@@ -268,10 +284,10 @@ To compare computational cost fairly on identical hardware (Notebook `07_benchma
   - `src/data/` (`datasets.py`, `sampling.py`, `cache_dataset.py`)
   - `src/frontend/uv_extractor.py`
   - `src/models/` (`cupid_encoder.py`, `temporal_transformer.py`, `losses.py`, `baselines.py`)
-  - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`)
-- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`
-- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `07_benchmark_inference_time.ipynb`
+  - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`, `interpretability.py`)
+- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
+- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `08_spatiotemporal_interpretability.ipynb`
 - **Google Drive outputs (`.../Videocall-Deepfake-Detection/`):**
   - Caches & splits: `cache/{vcf_dataset, dftimit_hq, dftimit_lq}/`
   - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
-  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, and master table `results/all_datasets_summary.csv`
+  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, `results/vcf_dataset/interpretability/`, and master table `results/all_datasets_summary.csv`
