@@ -52,6 +52,7 @@ def _encode_jpg_folder_to_mp4(frame_dir: Path, dst_mp4: Path, fps: int = 25) -> 
     # ffmpeg concat demuxer requires repeating the last frame entry
     lines.append(f"file '{frames[-1].resolve()}'\n")
     list_file.write_text("".join(lines), encoding="utf-8")
+    tmp_mp4 = dst_mp4.with_suffix(".tmp.mp4")
     try:
         _run_ffmpeg(
             [
@@ -59,26 +60,35 @@ def _encode_jpg_folder_to_mp4(frame_dir: Path, dst_mp4: Path, fps: int = 25) -> 
                 "-f", "concat", "-safe", "0", "-i", str(list_file),
                 "-r", str(fps),
                 "-c:v", "libx264", "-crf", "18", "-preset", "fast",
-                "-pix_fmt", "yuv420p", "-an", str(dst_mp4),
+                "-pix_fmt", "yuv420p", "-an", str(tmp_mp4),
             ]
         )
+        tmp_mp4.replace(dst_mp4)
     finally:
         if list_file.exists():
             list_file.unlink()
+        if tmp_mp4.exists():
+            tmp_mp4.unlink()
 
 
 def _transcode_crf40(src_video: Path, dst_mp4: Path) -> None:
     if dst_mp4.exists() and dst_mp4.stat().st_size > 0:
         return
     dst_mp4.parent.mkdir(parents=True, exist_ok=True)
-    _run_ffmpeg(
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(src_video),
-            "-c:v", "libx264", "-crf", "40", "-preset", "fast",
-            "-pix_fmt", "yuv420p", "-an", str(dst_mp4),
-        ]
-    )
+    tmp_mp4 = dst_mp4.with_suffix(".tmp.mp4")
+    try:
+        _run_ffmpeg(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(src_video),
+                "-c:v", "libx264", "-crf", "40", "-preset", "fast",
+                "-pix_fmt", "yuv420p", "-an", str(tmp_mp4),
+            ]
+        )
+        tmp_mp4.replace(dst_mp4)
+    finally:
+        if tmp_mp4.exists():
+            tmp_mp4.unlink()
 
 
 def main() -> None:
