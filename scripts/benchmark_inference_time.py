@@ -25,13 +25,39 @@ import torch
 
 from src.config import load_config
 from src.data.datasets import index_vcf_dataset
-from src.data.sampling import read_video_frames_at_indices, uniform_sample_indices
+from src.data.sampling import generate_windows, read_video_frames_at_indices, sample_uniform_indices
 from src.eval.matching import fit_whitening_matrix, max_cosine_score
 from src.frontend.uv_extractor import TDDFAV3UVExtractor
 from src.models.baselines import CupidSingleFrameBaseline, TemporalPoolingBaseline
 from src.models.cupid_encoder import FrozenCupidEncoder
 from src.models.temporal_transformer import TemporalTransformer
-from scripts.evaluate_poi import _extract_transformer_descriptors
+
+
+@torch.no_grad()
+def _extract_transformer_descriptors(
+    model: TemporalTransformer,
+    feats: np.ndarray,
+    valid_mask: np.ndarray,
+    window_length: int,
+    stride: int,
+    device: str,
+) -> np.ndarray:
+    windows = generate_windows(len(valid_mask), window_length=window_length, stride=stride, pad_short=True)
+    if not windows:
+        return np.zeros((0, model.hidden_dim), dtype=np.float32)
+    batch_x, batch_m = [], []
+    for start, end in windows:
+        f_w = feats[start:end]
+        m_w = valid_mask[start:end]
+        if len(f_w) < window_length:
+            pad = window_length - len(f_w)
+            f_w = np.pad(f_w, ((0, pad), (0, 0)), mode="edge")
+            m_w = np.pad(m_w, (0, pad), mode="constant", constant_values=False)
+        batch_x.append(f_w)
+        batch_m.append(m_w)
+    x_t = torch.from_numpy(np.stack(batch_x).astype(np.float32)).to(device)
+    m_t = torch.from_numpy(np.stack(batch_m).astype(np.bool_)).to(device)
+    return model(x_t, valid_mask=m_t, apply_masking=False)["embedding"].cpu().numpy()
 
 
 def parse_args() -> argparse.Namespace:
@@ -154,7 +180,7 @@ def main() -> None:
         import cv2
         cap = cv2.VideoCapture(video_path)
         n_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        idxs = uniform_sample_indices(max(1, n_total), cupid_budget)
+        idxs = sample_uniform_indices(max(1, n_total), cupid_budget)
         frames = []
         for idx in idxs:
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
