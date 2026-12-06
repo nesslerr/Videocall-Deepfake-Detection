@@ -10,6 +10,8 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 
 | Model | VCF `AUC_poi` | VCF `BA` | DF-TIMIT HQ `AUC_poi` / `BA` | DF-TIMIT LQ `AUC_poi` / `BA` | **Mean `AUC_poi`** | **Mean `BA_poi`** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General, spatial CNN)* | 52.68 | 54.30 | 57.34 / 56.80 | 54.78 / 55.55 | 54.94 | 65.71 |
+| **`lipforensics`** *(General, CVPR 2021)* | 63.12 | 57.38 | 96.94 / 90.94 | 59.00 / 56.09 | 73.02 | 78.81 |
 | **`cupid_single`** *(official CUPID, static UV)* | 96.44 | 92.36 | 100.00 / 99.38 | 100.00 / 99.38 | 98.81 | 98.74 |
 | **`motif_pure`** *(official MOTIF, 3DMM geometry)* | 98.94 | **95.62** | 100.00 / **99.92** | 100.00 / **99.53** | 99.65 | 99.58 |
 | **`temporal_pool`** *(UV mean + MOTIF matching)* | 99.22 | 95.18 | 100.00 / 98.59 | 100.00 / 98.75 | 99.74 | **99.71** |
@@ -18,6 +20,7 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 | **`temporal_cls_25f`** *(Ours: UV `[CLS]` TT, 1s)* | 98.90 | 93.92 | 99.94 / 96.41 | 99.94 / 95.55 | 99.59 | 99.48 |
 | **`fusion_cls_mouth_75f`** *(Ours: 2-branch fusion)* | 99.25 | 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 |
 
+- **POI vs. General (Non-POI) under compression:** `LipForensics` reaches **96.94%** on clean DF-TIMIT HQ but collapses to **59.00%** on DF-TIMIT LQ (`crf40`) and **63.12%** on VCF (**52.54%** on `c40`), while `EfficientNet-B0 (FF++ c23)` stays near chance (**52.68–57.34%**). Our POI models remain at **99.0–100.0%** across all video-call degradations.
 - **Best overall `AUC_poi`:** `temporal_cls_75f` achieves **99.36%** on VCF and **99.78%** mean `AUC_poi` across all 3 benchmarks, outperforming both official `cupid_single` and `motif_pure`.
 - **UV mouth texture vs. 3D lip geometry:** on VCF, our `temporal_mouth_75f` achieves **99.06%** `AUC_poi` (and **99.50%** under heavy `c40` compression) vs. official `motif_mouth` at **92.80%** (**85.42%** on `c40`).
 - **End-to-end speed (`NVIDIA L4`, 100 × 10 s VCF videos):** our full 2-branch `fusion_cls_mouth_75f` runs in **4.76 ± 0.66 s** (**2.10× real-time**, Temporal Transformer heads = **23.5 ms**), **14.4% faster** and with ~2× lower variance than official `motif_pure` (**5.56 ± 1.28 s**, **1.80× real-time**), while `cupid_single` (10f) runs in **0.68 ± 0.52 s** (**14.64× real-time**).
@@ -39,6 +42,7 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 │   ├── train_temporal.py                    # Stage 3: Real-only Temporal Transformer training
 │   ├── evaluate_poi.py                      # Stage 4: Stratified POI & dataset-level evaluation
 │   ├── evaluate_motif_baseline.py           # Official polimi-ispl/MOTIF baseline evaluation (resumable)
+│   ├── evaluate_general_baselines.py        # General non-POI baselines (EfficientNet-B0 FF++ & LipForensics)
 │   ├── prepare_dftimit.py                   # Prepare DF-TIMIT HQ (25 FPS) & LQ (H.264 crf40) on local SSD
 │   ├── benchmark_inference_time.py          # Single-GPU end-to-end inference time benchmark (100 VCF videos)
 │   └── visualize_interpretability.py        # Multi-frame 25 FPS UV residual filmstrips, curves & MP4 video
@@ -50,7 +54,8 @@ Evaluated across **2,896 test videos** and **56 unseen POIs** (`VCF`: 24 held-ou
 │   ├── 05_evaluate_motif_baseline.ipynb
 │   ├── 06_cross_dataset_dftimit.ipynb
 │   ├── 07_benchmark_inference_time.ipynb
-│   └── 08_spatiotemporal_interpretability.ipynb
+│   ├── 08_spatiotemporal_interpretability.ipynb
+│   └── 09_evaluate_general_baselines.ipynb
 ├── tests/                                   # Local CPU unit tests
 ├── RESULTS_AND_EXPERIMENTS.md               # Complete experimental report, tables, and scientific analysis
 ├── CUPID.md                                 # Reference summary of CUPID (arXiv:2606.20302v2)
@@ -84,4 +89,4 @@ MyDrive/Colab Notebooks/Videocall-Deepfake-Detection/
    python -m unittest discover -s tests -v
    ```
 2. **Colab Pro (T4 / L4 / A100):**
-   Open the notebooks directly from GitHub in order (`01` → `08`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.
+   Open the notebooks directly from GitHub in order (`01` → `09`), starting with `notebooks/01_setup_and_smoke_test.ipynb`.

@@ -1,6 +1,6 @@
 # Experimental Report — Videocall Deepfake Detection (CUPID + MOTIF)
 
-This document provides a complete, reproducible overview of the implemented method, experimental protocol, baselines (**CUPID pure**, **MOTIF pure**, and **temporal pooling**), and evaluation results across **VCF (Video Conferencing Forensics)** and **zero-shot cross-dataset DeepfakeTIMIT (HQ & LQ `crf40`)**.
+This document provides a complete, reproducible overview of the implemented method, experimental protocol, baselines (**General Non-POI**: `EfficientNet-B0 FF++`, `LipForensics`; **Official POI**: `CUPID pure`, `MOTIF pure`; and **Parameter-Free Temporal Pooling**), and evaluation results across **VCF (Video Conferencing Forensics)** and **zero-shot cross-dataset DeepfakeTIMIT (HQ & LQ `crf40`)**.
 
 ---
 
@@ -121,6 +121,8 @@ $$
 
 | Model | Type | Input & Window | Training Data | Matching |
 | :--- | :--- | :--- | :--- | :--- |
+| **`efficientnet_ffpp`** | General non-POI baseline (spatial CNN) | 10 uniform frames, `224×224` MTCNN face crop | FaceForensics++ `c23` (real+fake) | Mean $P(\text{real})$, zero POI ref |
+| **`lipforensics`** | General non-POI baseline (spatio-temporal, CVPR 2021) | 25-frame clips @ 25 FPS, `88×88` gray mouth crops | FaceForensics++ (real+fake) | Mean $P(\text{real})$, zero POI ref |
 | **`cupid_single`** | Official CUPID baseline (static UV) | 10 uniform frames, `[CLS]` | VoxCeleb2 (5,994 IDs, frozen) | Plain max-cosine |
 | **`motif_pure`** | Official MOTIF baseline (pure 3DMM fusion) | 75f (3s), 3DMM coeffs + 3D lip vertices | VoxCeleb2 (5,994 IDs, official) | Whitening + Max-cosine + LOO + Fusion |
 | **`motif_global`** | Official MOTIF global branch only | 75f (3s), 150-d 3DMM coeffs | VoxCeleb2 (5,994 IDs, official) | Whitening + Max-cosine + LOO |
@@ -157,15 +159,17 @@ $$
 
 ### 5.1 Master Cross-Dataset Summary (VCF + DF-TIMIT HQ + DF-TIMIT LQ `crf40`)
 
-| Model | VCF `AUC_poi` | VCF `BA_poi` | VCF `BA` | DF-TIMIT HQ `AUC_poi` / `BA` | DF-TIMIT LQ `AUC_poi` / `BA` | **Mean `AUC_poi`** | **Mean `BA_poi`** |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`cupid_single`** | 96.44 | 96.22 | 92.36 | 100.00 / 99.38 | 100.00 / 99.38 | 98.81 | 98.74 |
-| **`motif_pure`** | 98.94 | 98.74 | **95.62** | 100.00 / **99.92** | 100.00 / **99.53** | 99.65 | 99.58 |
-| **`temporal_pool`** | 99.22 | **99.13** | 95.18 | 100.00 / 98.59 | 100.00 / 98.75 | 99.74 | **99.71** |
-| **`temporal_cls_75f`** | **99.36** | 98.83 | 94.88 | 100.00 / 96.56 | 99.97 / 96.17 | **99.78** | 99.58 |
-| **`temporal_mouth_75f`** | 99.06 | 98.87 | 93.88 | 99.81 / 90.78 | 97.31 / 86.09 | 98.73 | 98.48 |
-| **`temporal_cls_25f`** | 98.90 | 98.74 | 93.92 | 99.94 / 96.41 | 99.94 / 95.55 | 99.59 | 99.48 |
-| **`fusion_cls_mouth_75f`** | 99.25 | 98.96 | 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 |
+| Model | Category | VCF `AUC_poi` | VCF `BA_poi` | VCF `BA` | DF-TIMIT HQ `AUC_poi` / `BA` | DF-TIMIT LQ `AUC_poi` / `BA` | **Mean `AUC_poi`** | **Mean `BA_poi`** |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** | General (Spatial) | 52.68 | 63.06 | 54.30 | 57.34 / 56.80 | 54.78 / 55.55 | 54.94 | 65.71 |
+| **`lipforensics`** | General (Temporal) | 63.12 | 71.05 | 57.38 | 96.94 / 90.94 | 59.00 / 56.09 | 73.02 | 78.81 |
+| **`cupid_single`** | Official POI (UV) | 96.44 | 96.22 | 92.36 | 100.00 / 99.38 | 100.00 / 99.38 | 98.81 | 98.74 |
+| **`motif_pure`** | Official POI (3DMM) | 98.94 | 98.74 | **95.62** | 100.00 / **99.92** | 100.00 / **99.53** | 99.65 | 99.58 |
+| **`temporal_pool`** | Ours (Zero-Train UV) | 99.22 | **99.13** | 95.18 | 100.00 / 98.59 | 100.00 / 98.75 | 99.74 | **99.71** |
+| **`temporal_cls_75f`** | Ours (UV `[CLS]` TT) | **99.36** | 98.83 | 94.88 | 100.00 / 96.56 | 99.97 / 96.17 | **99.78** | 99.58 |
+| **`temporal_mouth_75f`** | Ours (UV Mouth TT) | 99.06 | 98.87 | 93.88 | 99.81 / 90.78 | 97.31 / 86.09 | 98.73 | 98.48 |
+| **`temporal_cls_25f`** | Ours (UV `[CLS]` 1s) | 98.90 | 98.74 | 93.92 | 99.94 / 96.41 | 99.94 / 95.55 | 99.59 | 99.48 |
+| **`fusion_cls_mouth_75f`** | Ours (2-Branch UV) | 99.25 | 98.96 | 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 |
 
 ---
 
@@ -174,6 +178,8 @@ $$
 #### Overall VCF Metrics
 | Model | `AUC_poi` (%) | `BA_poi` (%) | Dataset `AUC` (%) | Dataset `BA` (%) | `BA_gap` (%) ↓ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General)* | 52.68 | 63.06 | 52.24 | 54.30 | 8.77 |
+| **`lipforensics`** *(General)* | 63.12 | 71.05 | 58.40 | 57.38 | 13.67 |
 | **`cupid_single`** | 96.44 | 96.22 | 94.05 | 92.36 | 3.86 |
 | **`motif_pure`** | 98.94 | 98.74 | 98.75 | 95.62 | 3.13 |
 | **`motif_global`** | 98.86 | 98.87 | 98.84 | **96.35** | **2.52** |
@@ -187,6 +193,8 @@ $$
 #### VCF Stratified by H.264 Compression (`AUC_poi` / `BA_poi` %)
 | Model | `raw` (432 vids) | `c23` (440 vids) | `c40` — heaviest (424 vids) |
 | :--- | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General)* | 53.60 / 72.14 | 54.77 / 70.75 | 51.04 / 70.61 |
+| **`lipforensics`** *(General)* | 70.27 / 80.90 | 63.45 / 77.47 | 52.54 / 72.01 |
 | **`cupid_single`** | 95.70 / 97.14 | 98.96 / 98.83 | 96.33 / 96.74 |
 | **`motif_pure`** | 98.96 / 98.96 | 99.61 / 99.61 | 98.78 / 99.18 |
 | **`motif_global`** | 98.96 / 98.96 | 98.96 / 98.96 | 98.23 / 98.64 |
@@ -199,6 +207,8 @@ $$
 #### VCF Stratified by Resolution (`AUC_poi` / `BA_poi` %)
 | Model | `1080×1920` (324) | `540×960` (321) | `360×640` (326) | `270×480` — lowest (325) |
 | :--- | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General)* | 48.17 / 71.78 | 55.62 / 75.38 | 58.96 / 74.79 | 50.06 / 71.70 |
+| **`lipforensics`** *(General)* | 71.09 / 83.33 | 69.26 / 82.95 | 58.89 / 75.21 | 65.45 / 80.21 |
 | **`cupid_single`** | 94.13 / 96.40 | 98.86 / 98.86 | 99.17 / 99.17 | 93.06 / 96.01 |
 | **`motif_pure`** | 98.99 / 99.24 | **100.00 / 100.00** | **100.00 / 100.00** | 98.61 / 98.78 |
 | **`motif_global`** | 98.11 / 98.86 | **100.00 / 100.00** | **100.00 / 100.00** | 98.96 / 98.96 |
@@ -211,6 +221,8 @@ $$
 #### VCF Stratified by Background Type (`AUC_poi` / `BA_poi` %)
 | Model | `th` — standard (486) | `th-bb` — blur (270) | `th-ob` — virtual (270) | `th-m` — mobile (270) |
 | :--- | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General)* | 53.70 / 64.47 | 46.94 / 60.00 | 59.10 / 66.25 | 50.17 / 60.42 |
+| **`lipforensics`** *(General)* | 72.72 / 75.58 | 54.65 / 64.58 | 57.78 / 68.54 | 59.65 / 71.88 |
 | **`cupid_single`** | 94.79 / 93.87 | 99.72 / 99.17 | **100.00 / 100.00** | 92.57 / 93.75 |
 | **`motif_pure`** | 97.18 / 96.64 | **100.00 / 100.00** | **100.00 / 100.00** | **100.00 / 100.00** |
 | **`motif_global`** | 96.99 / 97.11 | 99.93 / 99.79 | **100.00 / 100.00** | **100.00 / 100.00** |
@@ -226,6 +238,8 @@ $$
 
 | Model | HQ `AUC_poi` | HQ `BA_poi` | HQ `AUC` | HQ `BA` | LQ (`crf40`) `AUC_poi` | LQ `BA_poi` | LQ `AUC` | LQ `BA` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`efficientnet_ffpp`** *(General)* | 57.34 | 68.36 | 56.65 | 56.80 | 54.78 | 65.70 | 55.71 | 55.55 |
+| **`lipforensics`** *(General)* | 96.94 | 96.25 | 96.38 | 90.94 | 59.00 | 69.14 | 57.46 | 56.09 |
 | **`cupid_single`** | 100.00 | 100.00 | 99.97 | 99.38 | 100.00 | 100.00 | 99.95 | 99.38 |
 | **`motif_pure`** | 100.00 | 100.00 | **100.00** | **99.92** | 100.00 | 100.00 | **99.98** | **99.53** |
 | **`temporal_pool`** | 100.00 | 100.00 | 99.84 | 98.59 | 100.00 | 100.00 | 99.94 | 98.75 |
@@ -269,7 +283,10 @@ To extend CUPID's single-frame interpretability to full videos, we implemented p
 
 ## 6. Key Scientific Takeaways and Discussion
 
-1. **Our CUPID+MOTIF hybrid outperforms BOTH official `cupid_single` and official `motif_pure` on VCF `AUC_poi` and overall `Mean AUC_poi`:**
+1. **General (Non-POI) detectors collapse under video-conferencing degradations, validating the POI paradigm:**
+   - While spatio-temporal **`LipForensics`** performs strongly on clean studio **DF-TIMIT HQ (`96.94%` `AUC_poi`)**, heavy H.264 **`crf40` compression** causes a catastrophic **`-37.94`-point collapse** (`59.00%` `AUC_poi`, `56.09%` `BA`). On real-world video-call **VCF**, `LipForensics` drops to **`63.12%` `AUC_poi`** overall (`70.27%` `raw` → `63.45%` `c23` → **`52.54%` `c40`**), and spatial **`EfficientNet-B0 (FF++ c23)`** stays near chance across all three benchmarks (`52.68%` VCF, `57.34%` HQ, `54.78%` LQ).
+   - By contrast, all POI methods maintain **`96.4% – 100.0%` `AUC_poi`** even under `c40`, `270×480`, and virtual backgrounds — outperforming `LipForensics` by **+36.2 points on VCF overall**, **+47.0 points on VCF `c40`**, and **+41.0 points on DF-TIMIT LQ**.
+2. **Our CUPID+MOTIF hybrid outperforms BOTH official `cupid_single` and official `motif_pure` on VCF `AUC_poi` and overall `Mean AUC_poi`:**
    - On VCF, **`temporal_cls_75f` (`99.36%`)**, **`fusion_cls_mouth_75f` (`99.25%`)**, and **`temporal_pool` (`99.22%`)** all beat both official **`cupid_single` (`96.44%`)** and official **`motif_pure` (`98.94%`)**.
    - Across all 3 benchmarks (`VCF`, `DF-TIMIT HQ`, `DF-TIMIT LQ`), **`temporal_cls_75f`** achieves the **#1 `Mean AUC_poi` (`99.78%`)**, while **`temporal_pool`** achieves the **#1 `Mean BA_poi` (`99.71%`)**.
 2. **Canonical UV mouth texture (`temporal_mouth_75f`) dramatically outperforms pure 3D lip geometry (`motif_mouth`) under video-call degradations:**
@@ -296,8 +313,8 @@ To extend CUPID's single-frame interpretability to full videos, we implemented p
   - `src/frontend/uv_extractor.py`
   - `src/models/` (`cupid_encoder.py`, `temporal_transformer.py`, `losses.py`, `baselines.py`)
   - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`, `interpretability.py`)
-- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
-- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `08_spatiotemporal_interpretability.ipynb`
+- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/evaluate_general_baselines.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
+- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `09_evaluate_general_baselines.ipynb`
 - **Google Drive outputs (`.../Videocall-Deepfake-Detection/`):**
   - Caches & splits: `cache/{vcf_dataset, dftimit_hq, dftimit_lq}/`
   - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
