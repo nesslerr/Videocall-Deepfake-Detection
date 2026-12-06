@@ -136,20 +136,19 @@ def main() -> None:
     bench_videos = selected[1 : args.num_videos + 1]
     print(f"Selected 1 warmup + {len(bench_videos)} benchmark videos (10 s VCF clips).")
 
-    # Initialize UV + frozen CUPID frontend
+    # Initialize UV + frozen CUPID frontend (exact same arguments as scripts/extract_cache.py)
     uv_extractor = TDDFAV3UVExtractor(
-        tddfa_repo=paths["tddfa_repo"],
+        cupid_repo=paths["cupid_repo"],
         weights_dir=paths["tddfa_weights_dir"],
-        uv_size=int(samp["cupid_uv_size"]),
         device=args.device,
+        uv_size=int(samp["cupid_uv_size"]),
     )
     cupid_encoder = FrozenCupidEncoder.from_cupid_repo(
         cupid_repo=paths["cupid_repo"],
         weights_path=paths["cupid_weights"],
-        embed_dim=int(cupid_cfg["embed_dim"]),
+        device=args.device,
         mouth_rows=tuple(cupid_cfg["mouth_patch_rows"]),
         mouth_cols=tuple(cupid_cfg["mouth_patch_cols"]),
-        device=args.device,
     )
 
     ckpt_dir = Path(paths["checkpoint_dir"])
@@ -188,8 +187,14 @@ def main() -> None:
             if ok and bgr is not None:
                 frames.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
         cap.release()
-        uv_res = uv_extractor.extract_uv_sequence(frames)
-        enc = cupid_encoder.encode_uv_sequence(uv_res.uv_maps, uv_res.valid_mask, batch_size=batch_size, return_full_patches=False)
+        uv_res = uv_extractor.extract_sequence(frames)
+        enc = cupid_encoder.extract_video_embeddings(
+            uv_maps_uint8=uv_res.uv_maps,
+            valid_mask=uv_res.valid_mask,
+            batch_size=batch_size,
+            device=args.device,
+            return_all_patches=False,
+        )
         desc = cupid_baseline.extract_video_descriptors(enc["cls_tokens"], uv_res.valid_mask)
         _ = max_cosine_score(ref_single, desc, use_whitening=False)
         _sync(args.device)
@@ -199,8 +204,14 @@ def main() -> None:
         _sync(args.device)
         t0 = time.perf_counter()
         frames, _, _ = read_video_frames_at_indices(video_path, target_fps=float(samp["target_fps"]))
-        uv_res = uv_extractor.extract_uv_sequence(frames)
-        enc = cupid_encoder.encode_uv_sequence(uv_res.uv_maps, uv_res.valid_mask, batch_size=batch_size, return_full_patches=False)
+        uv_res = uv_extractor.extract_sequence(frames)
+        enc = cupid_encoder.extract_video_embeddings(
+            uv_maps_uint8=uv_res.uv_maps,
+            valid_mask=uv_res.valid_mask,
+            batch_size=batch_size,
+            device=args.device,
+            return_all_patches=False,
+        )
         _sync(args.device)
         t_frontend = time.perf_counter() - t0
 
