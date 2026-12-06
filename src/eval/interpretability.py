@@ -46,7 +46,15 @@ def decode_cupid_tokens(
 
     out: Any = None
     if hasattr(decoder, "forward_no_masking") and callable(decoder.forward_no_masking):
-        out = decoder.forward_no_masking(tokens)
+        # Official polimi-ispl/CUPID MAE decoder uses sequence-first (197, B, C)
+        pos_emb = getattr(decoder, "pos_embedding", None)
+        if pos_emb is not None and pos_emb.ndim == 3 and pos_emb.shape[0] == tokens.shape[1]:
+            out = decoder.forward_no_masking(tokens.transpose(0, 1))
+        else:
+            try:
+                out = decoder.forward_no_masking(tokens)
+            except RuntimeError:
+                out = decoder.forward_no_masking(tokens.transpose(0, 1))
     else:
         sig = inspect.signature(decoder.forward)
         params = [p for p in sig.parameters.values() if p.name != "self"]
