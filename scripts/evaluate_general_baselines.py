@@ -65,16 +65,43 @@ def parse_args() -> argparse.Namespace:
 
 
 class _FaceAndMouthCropper:
-    """Fast GPU face + 5-landmark detector (MTCNN from facenet-pytorch) with center-crop fallback."""
+    """Fast GPU face + 5-landmark detector (MTCNN from facenet-pytorch) with center-crop fallback.
 
-    def __init__(self, device: str = "cuda") -> None:
+    Runs MTCNN on a downscaled copy (max side <= 360 px) and rescales boxes/landmarks
+    back to full resolution for ~20-100x faster detection on 1080x1920 videos.
+    """
+
+    def __init__(self, device: str = "cuda", det_max_side: int = 360) -> None:
         from facenet_pytorch import MTCNN  # type: ignore[import-not-found]
 
         self.mtcnn = MTCNN(keep_all=False, select_largest=True, device=device, post_process=False)
+        self.det_max_side = det_max_side
+
+    def _detect_scaled(self, frame_rgb: np.ndarray, landmarks: bool = False):
+        h, w = frame_rgb.shape[:2]
+        scale = min(1.0, float(self.det_max_side) / float(max(h, w)))
+        if scale < 1.0:
+            small = cv2.resize(frame_rgb, (max(1, int(round(w * scale))), max(1, int(round(h * scale)))), interpolation=cv2.INTER_AREA)
+        else:
+            small = frame_rgb
+
+        if landmarks:
+            boxes, probs, lms = self.mtcnn.detect(small, landmarks=True)
+            if scale < 1.0:
+                if boxes is not None:
+                    boxes = boxes / scale
+                if lms is not None:
+                    lms = lms / scale
+            return boxes, probs, lms
+
+        boxes, probs = self.mtcnn.detect(small, landmarks=False)
+        if scale < 1.0 and boxes is not None:
+            boxes = boxes / scale
+        return boxes, probs
 
     def crop_face_rgb(self, frame_rgb: np.ndarray, size: int = 224, margin: float = 0.25) -> np.ndarray:
         h, w = frame_rgb.shape[:2]
-        boxes, _ = self.mtcnn.detect(frame_rgb)
+        boxes, _ = self._detect_scaled(frame_rgb, landmarks=False)
         if boxes is not None and len(boxes) > 0 and boxes[0] is not None:
             x1, y1, x2, y2 = boxes[0]
             bw, bh = x2 - x1, y2 - y1
@@ -96,11 +123,11 @@ class _FaceAndMouthCropper:
         crops: list[np.ndarray] = []
         last_box: tuple[int, int, int, int] | None = None
 
-        # Run landmark detection every 3rd frame and interpolate/hold for speed & stability
+        # Run fast downscaled landmark detection every 5th frame (5 Hz) for speed & stability
         for idx, fr in enumerate(frames_rgb):
             h, w = fr.shape[:2]
-            if idx % 3 == 0 or last_box is None:
-                boxes, _, landmarks = self.mtcnn.detect(fr, landmarks=True)
+            if idx % 5 == 0 or last_box is None:
+                boxes, _, landmarks = self._detect_scaled(fr, landmarks=True)
                 if (
                     boxes is not None
                     and landmarks is not None
