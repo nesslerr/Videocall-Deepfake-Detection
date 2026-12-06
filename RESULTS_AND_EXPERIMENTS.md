@@ -133,6 +133,17 @@ $$
 
 *(Note: Official `motif_pure` was evaluated via `scripts/evaluate_motif_baseline.py` using `polimi-ispl/MOTIF` + `heyGio/MOTIF` on the exact same reference and test video sets as all other models, with `0` failures across all 2,896 test videos.)*
 
+### Reference Enrollment & Descriptor Budget (VCF: 6 Ref Videos × 10 s = 250 Frames @ 25 FPS)
+
+| Family | Frames / Video | Reference Set $\mathcal{D}_{\text{ref}}$ (6 Ref Videos) | Query Video (10 s) | Matching Matrix |
+| :--- | :---: | :--- | :--- | :--- |
+| **`cupid_single`** *(CUPID pure)* | 10 uniform frames | `6 × 10 = 60` frame vectors `(60, 192)` *(100 with 10 ref videos in CUPID paper)* | `10` frame vectors `(10, 192)` | Plain max-cosine (`60 × 10`) |
+| **`motif_pure`** *(MOTIF pure)* | 250 frames @ 25 FPS *(3DMM + 3D lip vertices)* | `6 × 6 = 36` window vectors `(36, 192)` per branch (`global`, `mouth`) | `6` window vectors `(6, 192)` per branch | Whitening + max-cosine (`36 × 6`) + LOO + fusion |
+| **Ours (`75f` models & `temporal_pool`)** | 250 frames @ 25 FPS *(UV → frozen CUPID `[CLS]` + mouth)* | `6 × 6 = 36` window vectors `(36, 192)` per branch *(identical budget to MOTIF)* | `6` window vectors `(6, 192)` per branch | Whitening + max-cosine (`36 × 6`) + LOO (+ fusion) |
+| **Ours (`temporal_cls_25f`)** | 250 frames @ 25 FPS *(1 s windows, stride 12)* | `6 × 20 = 120` window vectors `(120, 192)` | `20` window vectors `(20, 192)` | Whitening + max-cosine (`120 × 20`) + LOO |
+
+> **Why FaceForensics++ (FF++) is not used as a POI benchmark:** Unlike VCF (12 real videos/subject) and DF-TIMIT (10 real videos/subject), FF++ consists of 1,000 independent single-clip YouTube videos without multi-video per-subject identity labels, making cross-video POI enrollment ($\mathcal{D}_{\text{ref}}$), per-POI covariance whitening, and LOO calibration impossible (which is why neither CUPID nor MOTIF evaluates on FF++). Moreover, most general detectors (e.g., `LipForensics`, `EfficientNet-B0 FF++`) are trained directly on FF++, whereas VCF and DF-TIMIT provide a fair open-set / cross-dataset comparison.
+
 ---
 
 ## 5. Evaluation Results
