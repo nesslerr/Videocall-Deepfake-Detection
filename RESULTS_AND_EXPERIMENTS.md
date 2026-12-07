@@ -132,6 +132,9 @@ $$
 | **`temporal_mouth_75f`** | **Ours:** UV Mouth Temporal Transformer | 75f (3s), mean of 24 mouth UV patches | Real-only VCF (112 IDs) | Whitening + Max-cosine + LOO |
 | **`temporal_cls_25f`** | **Ours:** Low-latency ablation (1s) | 25f (1s), UV `[CLS]` (192-d) | Real-only VCF (112 IDs) | Whitening + Max-cosine + LOO |
 | **`fusion_cls_mouth_75f`** | **Ours:** Full 2-branch UV fusion | Fusion of `temporal_cls_75f` + `temporal_mouth_75f` | Real-only VCF (112 IDs) | Mean of LOO z-scores |
+| **`cross_uv_cls_motif`** | **Ours:** Cross-modal late fusion | `0.5 × temporal_cls_75f + 0.5 × motif_pure` | VCF (112 IDs) + VoxCeleb2 | Equal-weight mean of LOO z-scores |
+| **`cross_uv_pool_motif`** | **Ours:** Zero-train cross-modal fusion | `0.5 × temporal_pool + 0.5 × motif_pure` | **Zero-shot** (VoxCeleb2 only) | Equal-weight mean of LOO z-scores |
+| **`cross_uv_fusion_motif`** | **Ours:** 3-branch cross-modal fusion | `0.5 × fusion_cls_mouth_75f + 0.5 × motif_pure` | VCF (112 IDs) + VoxCeleb2 | Equal-weight mean of LOO z-scores |
 
 *(Note: Official `motif_pure` was evaluated via `scripts/evaluate_motif_baseline.py` using `polimi-ispl/MOTIF` + `heyGio/MOTIF` on the exact same reference and test video sets as all other models, with `0` failures across all 2,896 test videos.)*
 
@@ -170,6 +173,8 @@ $$
 | **`temporal_mouth_75f`** | Ours (UV Mouth TT) | 99.06 | 98.87 | 93.88 | 99.81 / 90.78 | 97.31 / 86.09 | 98.73 | 98.48 |
 | **`temporal_cls_25f`** | Ours (UV `[CLS]` 1s) | 98.90 | 98.74 | 93.92 | 99.94 / 96.41 | 99.94 / 95.55 | 99.59 | 99.48 |
 | **`fusion_cls_mouth_75f`** | Ours (2-Branch UV) | 99.25 | 98.96 | 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 |
+| **`cross_uv_cls_motif`** | Ours (Cross-Modal UV+3D) | 99.26 | 99.09 | 95.57 | 100.00 / 99.30 | 100.00 / 99.38 | 99.75 | 99.70 |
+| **`cross_uv_pool_motif`** | **Ours (Zero-Train UV+3D)** | 99.19 | 99.09 | **96.27** | **100.00 / 100.00** | **100.00 / 100.00** | 99.73 | 99.70 |
 
 ---
 
@@ -189,6 +194,9 @@ $$
 | **`temporal_mouth_75f`** | 99.06 | 98.87 | 98.68 | 93.88 | 4.99 |
 | **`temporal_cls_25f`** | 98.90 | 98.74 | 98.26 | 93.92 | 4.82 |
 | **`fusion_cls_mouth_75f`** | 99.25 | 98.96 | 99.02 | 95.36 | 3.60 |
+| **`cross_uv_cls_motif`** | 99.26 | 99.09 | 99.00 | 95.57 | 3.52 |
+| **`cross_uv_pool_motif`** | 99.19 | 99.09 | **99.15** | 96.27 *(best full system)* | 2.82 *(best full system)* |
+| **`cross_uv_fusion_motif`** | 99.19 | **99.13** | 99.11 | 95.44 | 3.69 |
 
 #### VCF Stratified by H.264 Compression (`AUC_poi` / `BA_poi` %)
 | Model | `raw` (432 vids) | `c23` (440 vids) | `c40` — heaviest (424 vids) |
@@ -203,6 +211,8 @@ $$
 | **`temporal_cls_75f`** | **99.74 / 99.74** | **100.00 / 100.00** | 99.05 / 99.18 |
 | **`temporal_mouth_75f`** | 98.96 / 98.96 | 99.35 / 99.35 | **99.50 / 99.46** |
 | **`temporal_cls_25f`** | 98.70 / 98.96 | 99.22 / 99.22 | 99.05 / 99.05 |
+| **`cross_uv_cls_motif`** | 99.22 / 99.22 | 99.61 / 99.61 | 99.32 / 99.32 |
+| **`cross_uv_pool_motif`** | 99.22 / 99.22 | 99.48 / 99.48 | 99.18 / 99.18 |
 
 #### VCF Stratified by Resolution (`AUC_poi` / `BA_poi` %)
 | Model | `1080×1920` (324) | `540×960` (321) | `360×640` (326) | `270×480` — lowest (325) |
@@ -217,6 +227,8 @@ $$
 | **`temporal_cls_75f`** | **100.00 / 100.00** | **100.00 / 100.00** | 99.86 / 99.79 | **99.31 / 99.31** |
 | **`temporal_mouth_75f`** | 98.61 / 99.24 | **100.00 / 100.00** | **100.00 / 100.00** | 98.96 / 98.96 |
 | **`temporal_cls_25f`** | 99.37 / 99.24 | **100.00 / 100.00** | **100.00 / 100.00** | 99.13 / 99.13 |
+| **`cross_uv_cls_motif`** | 99.87 / 99.81 | **100.00 / 100.00** | **100.00 / 100.00** | **99.31 / 99.31** |
+| **`cross_uv_pool_motif`** | 99.87 / 99.81 | **100.00 / 100.00** | **100.00 / 100.00** | **99.31 / 99.31** |
 
 #### VCF Stratified by Background Type (`AUC_poi` / `BA_poi` %)
 | Model | `th` — standard (486) | `th-bb` — blur (270) | `th-ob` — virtual (270) | `th-m` — mobile (270) |
@@ -231,6 +243,8 @@ $$
 | **`temporal_cls_75f`** | **98.65** / 97.92 | 99.38 / 98.13 | **100.00 / 100.00** | **100.00 / 100.00** |
 | **`temporal_mouth_75f`** | 97.49 / 96.99 | **100.00 / 100.00** | **100.00 / 100.00** | **100.00 / 100.00** |
 | **`temporal_cls_25f`** | 97.26 / 97.22 | 99.65 / 98.96 | **100.00 / 100.00** | **100.00 / 100.00** |
+| **`cross_uv_cls_motif`** | 98.11 / 97.80 | 99.86 / 99.58 | **100.00 / 100.00** | **100.00 / 100.00** |
+| **`cross_uv_pool_motif`** | 97.84 / 97.57 | **100.00 / 100.00** | **100.00 / 100.00** | **100.00 / 100.00** |
 
 ---
 
@@ -247,6 +261,9 @@ $$
 | **`temporal_mouth_75f`** | 99.81 | 99.77 | 96.12 | 90.78 | 97.31 | 96.80 | 91.79 | 86.09 |
 | **`temporal_cls_25f`** | 99.94 | 99.84 | 98.88 | 96.41 | 99.94 | 99.84 | 98.34 | 95.55 |
 | **`fusion_cls_mouth_75f`** | 100.00 | 100.00 | 99.17 | 96.72 | 99.75 | 99.61 | 97.84 | 94.53 |
+| **`cross_uv_cls_motif`** | 100.00 | 100.00 | 99.96 | 99.30 | 100.00 | 100.00 | 99.95 | 99.38 |
+| **`cross_uv_pool_motif`** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** | **100.00** |
+| **`cross_uv_fusion_motif`** | 100.00 | 100.00 | 99.96 | 99.30 | 99.97 | 99.92 | 99.80 | 98.12 |
 
 ---
 
@@ -281,6 +298,43 @@ To extend CUPID's single-frame interpretability to full videos, we implemented p
 
 ---
 
+### 5.6 Zero-GPU Cross-Modal Late Fusion: UV Appearance + 3DMM Dynamics (`Notebook 10`)
+
+Motivated directly by the visual and quantitative diagnosis above — canonical UV maps preserve **2D facial appearance** while discarding 3D pose/expression motion, whereas MOTIF preserves **3D facial mesh dynamics** while discarding pixel texture — we evaluated **parameter-free equal-weight late fusion** (`scripts/evaluate_cross_modal_fusion.py`, `notebooks/10_cross_modal_fusion.ipynb`) combining already-computed LOO-calibrated z-scores:
+
+$$
+z_{\text{cross}}(V) = \alpha \, z_{\text{UV}}(V) + (1 - \alpha) \, z_{\text{MOTIF}}(V), \qquad \alpha = 0.5
+$$
+
+#### Cross-Modal Summary Across All 3 Benchmarks (2,896 Test Videos, $\alpha = 0.5$)
+| Model | Mean `AUC_poi` | Mean `BA_poi` | Mean Dataset `AUC` | Mean Dataset `BA` | Mean `BA_gap` ↓ | VCF `BA` | DF-TIMIT HQ `BA` | DF-TIMIT LQ `BA` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cupid_single`** *(Official UV)* | 98.81 | 98.74 | 97.99 | 97.04 | 1.70 | 92.36 | 99.38 | 99.38 |
+| **`motif_pure`** *(Official 3DMM)* | 99.65 | 99.58 | 99.57 | 98.36 | 1.22 | 95.62 | 99.92 | 99.53 |
+| **`temporal_pool`** *(Zero-Train UV)* | 99.74 | **99.71** | 99.63 | 97.51 | 2.20 | 95.18 | 98.59 | 98.75 |
+| **`temporal_cls_75f`** *(UV `[CLS]` TT)* | **99.78** | 99.58 | 99.07 | 95.87 | 3.71 | 94.88 | 96.56 | 96.17 |
+| **`cross_uv_cls_motif`** *(UV TT + MOTIF)* | 99.75 | 99.70 | 99.63 | 98.08 | 1.61 | 95.57 | 99.30 | 99.38 |
+| **`cross_uv_pool_motif`** *(Zero-Train UV + MOTIF)* | 99.73 | 99.70 | **99.72** | **98.76** | **0.94** | **96.27** | **100.00** | **100.00** |
+| **`cross_uv_fusion_motif`** *(2-Branch UV + MOTIF)* | 99.72 | 99.68 | 99.63 | 97.62 | 2.06 | 95.44 | 99.30 | 98.12 |
+
+#### Diagnostic Weight Sensitivity Sweep for `cross_uv_pool_motif` ($\alpha \cdot \text{UV-Pool} + (1 - \alpha) \cdot \text{MOTIF}$)
+| $\alpha_{\text{UV}}$ | VCF `AUC_poi` | VCF `BA` | DF-TIMIT HQ `BA` | DF-TIMIT LQ `BA` |
+| :---: | :---: | :---: | :---: | :---: |
+| `0.00` *(pure `motif_pure`)* | 98.94 | 95.62 | 99.92 | 99.53 |
+| `0.25` | 99.09 | 96.09 | **100.00** | 99.92 |
+| **`0.50` *(equal weight, zero tuning)*** | 99.19 | **96.27** | **100.00** | **100.00** |
+| `0.75` | **99.23** | 96.09 | **100.00** | **100.00** |
+| `1.00` *(pure `temporal_pool`)* | 99.22 | 95.18 | 98.59 | 98.75 |
+
+**Key findings from Stage 10:**
+- **Strict cross-modal synergy without any tuning or VCF training:** Equal-weight **`cross_uv_pool_motif`** ($\alpha = 0.50$) outperforms **both** single-modality endpoints (`motif_pure` and `temporal_pool`) on **every single dataset** in global `BA` and `AUC`:
+  - **VCF:** **`96.27%` global `BA`** (`+0.65` pts over `motif_pure`, `+1.09` pts over `temporal_pool`), **`99.15%` dataset `AUC`** (#1 overall), and **`2.82%` `BA_gap`** (lowest full-system calibration gap on VCF; `92.73%` global `BA` on `c40` and `92.61%` on `270×480`).
+  - **DF-TIMIT HQ & LQ (`crf40`):** **`100.00%` on every single metric** (`AUC_poi`, `BA_poi`, global `AUC`, global `BA`, `BA_gap = 0.00%`) across all 1,600 zero-shot videos — zero errors under a single shared threshold even at `crf40`.
+  - **Overall Mean:** **#1 Mean Dataset `AUC` (`99.72%`)**, **#1 Mean Dataset `BA` (`98.76%`)**, and **#1 Mean `BA_gap` (`0.94%`)** — the only method achieving sub-1% cross-subject calibration error across all 3 benchmarks, while being **100% zero-shot** (no VCF training).
+- **Why `cross_uv_pool_motif` beats `cross_uv_cls_motif` on global `BA`:** Both `temporal_pool` (frozen CUPID ViT-MAE) and `motif_pure` were trained on ~5,994 VoxCeleb2 identities, yielding mutually well-calibrated LOO z-scores; by contrast, `temporal_cls_75f` was trained on 112 VCF identities, though fusing it with MOTIF still cuts its DF-TIMIT `BA_gap` by **~5×** (`3.44% → 0.70%` HQ, `3.75% → 0.62%` LQ).
+
+---
+
 ## 6. Key Scientific Takeaways and Discussion
 
 1. **General (Non-POI) detectors collapse under video-conferencing degradations, validating the POI paradigm:**
@@ -301,7 +355,7 @@ To extend CUPID's single-frame interpretability to full videos, we implemented p
    - **What actually drives the gain on video-call face-swaps:** Combining visual inspection of `spatiotemporal_0296bcc0.mp4` with the `temporal_pool` control ablation shows that **most of the `+2.8%` `AUC_poi` / `+5.0%` dataset `AUC` jump over `cupid_single`** comes from **dense temporal aggregation (250 frames vs. 10) + MOTIF per-POI whitening & LOO calibration**, because canonical UV unwrapping removes most geometric motion before the Temporal Transformer ever sees the sequence. Remarkably, this zero-training **`temporal_pool`** pipeline runs **14.8% faster than official `motif_pure` (`4.73 s` vs. `5.56 s`)** while beating both official `cupid_single` and `motif_pure` on VCF (`99.22%` `AUC_poi`) and achieving the **#1 `Mean BA_poi` (`99.71%`)** across all 3 benchmarks.
    - **Faster & more predictable than official `motif_pure`:** on a single NVIDIA L4, our full 2-branch **`fusion_cls_mouth_75f` (`4.76 ± 0.66 s`, `2.10×` real-time)** is **14.4% faster**, has **~2× lower variance**, and **43% lower worst-case latency** (`6.08 s` vs. `10.61 s`) than official **`motif_pure` (`5.56 ± 1.28 s`, `1.80×` real-time)**. Both 12-layer Temporal Transformers + whitening/LOO/fusion add only **`23.5 ms` (0.49% of total runtime)** on top of the UV+CUPID frontend.
    - **Window latency (`75f` vs `25f`):** 3-second windows (`75f`) consistently beat 1-second windows (`25f`) on both VCF (`99.36%` vs `98.90%` `AUC_poi`) and DF-TIMIT (`100.00%` vs `99.94%`), while `25f` remains a strong low-latency trade-off (`99.59%` `Mean AUC_poi` at 3× lower initial decision latency).
-   - **Principled next step (Appearance + 3D Geometry Fusion & `DeepSpeak v2`):** Because canonical UV maps **preserve appearance/texture** (highly robust under `c40`) while **discarding 3D pose/expression motion**, and MOTIF's 3DMM branches **preserve 3D temporal geometry** while **discarding pixel appearance**, the most principled hybrid architecture is a **true cross-modal fusion of UV appearance (`temporal_pool` / `temporal_cls_75f`) + 3DMM temporal geometry (`motif_pure`)**, evaluated on **DeepSpeak v2** (once access is granted) where **Lip-Sync** and **Reenactment** manipulations directly test temporal motion dynamics.
+   - **True Cross-Modal Fusion (`UV Appearance + 3DMM Dynamics`) achieves the best overall system performance with zero VCF training:** Confirmed in Stage 10 (`Notebook 10`), equal-weight late fusion **`cross_uv_pool_motif`** (`0.5 × temporal_pool + 0.5 × motif_pure`) exhibits strict synergy over both parent modalities — reaching **#1 VCF global `BA` (`96.27%`)**, **#1 VCF dataset `AUC` (`99.15%`)**, **perfect `100.00%` global `BA` / `0.00%` `BA_gap` on both DF-TIMIT HQ and LQ (`crf40`)**, and **#1 Mean Dataset `BA` (`98.76%`) / Mean `BA_gap` (`0.94%`)**. Future evaluation on **DeepSpeak v2** (once access is granted) will test this cross-modal synergy on **Lip-Sync** and **Reenactment** manipulations.
 
 ---
 
@@ -313,9 +367,9 @@ To extend CUPID's single-frame interpretability to full videos, we implemented p
   - `src/frontend/uv_extractor.py`
   - `src/models/` (`cupid_encoder.py`, `temporal_transformer.py`, `losses.py`, `baselines.py`)
   - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`, `interpretability.py`)
-- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/evaluate_general_baselines.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
-- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `09_evaluate_general_baselines.ipynb`
+- **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/evaluate_general_baselines.py`, `scripts/evaluate_cross_modal_fusion.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
+- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `10_cross_modal_fusion.ipynb`
 - **Google Drive outputs (`.../Videocall-Deepfake-Detection/`):**
   - Caches & splits: `cache/{vcf_dataset, dftimit_hq, dftimit_lq}/`
   - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
-  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, `results/vcf_dataset/interpretability/`, and master table `results/all_datasets_summary.csv`
+  - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, `results/vcf_dataset/interpretability/`, `results/cross_modal_fusion_summary.csv`, `results/cross_modal_fusion_alpha_sweep.csv`, and master table `results/all_datasets_summary.csv`
