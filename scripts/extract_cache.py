@@ -88,6 +88,9 @@ def main() -> None:
     if args.max_videos is not None:
         records = records[: args.max_videos]
 
+    eye_rows = tuple(cupid_cfg["eye_patch_rows"]) if "eye_patch_rows" in cupid_cfg else None
+    eye_cols = tuple(cupid_cfg["eye_patch_cols"]) if "eye_patch_cols" in cupid_cfg else None
+
     if args.mock:
         uv_extractor = MockUVExtractor(uv_size=samp["cupid_uv_size"])
         encoder = FrozenCupidEncoder(
@@ -98,6 +101,8 @@ def main() -> None:
             num_heads=cupid_cfg["num_heads"],
             mouth_rows=tuple(cupid_cfg["mouth_patch_rows"]),
             mouth_cols=tuple(cupid_cfg["mouth_patch_cols"]),
+            eye_rows=eye_rows,
+            eye_cols=eye_cols,
         )
     else:
         uv_extractor = TDDFAV3UVExtractor(
@@ -112,6 +117,8 @@ def main() -> None:
             device=args.device,
             mouth_rows=tuple(cupid_cfg["mouth_patch_rows"]),
             mouth_cols=tuple(cupid_cfg["mouth_patch_cols"]),
+            eye_rows=eye_rows,
+            eye_cols=eye_cols,
         )
 
     skipped = 0
@@ -156,6 +163,7 @@ def main() -> None:
                     cache_path=cache_file,
                     cls_tokens=emb["cls_tokens"],
                     mouth_tokens=emb["mouth_tokens"],
+                    eye_tokens=emb.get("eye_tokens"),
                     patch_tokens=emb.get("patch_tokens"),
                     valid_mask=uv_res.valid_mask,
                     frame_indices=frame_indices,

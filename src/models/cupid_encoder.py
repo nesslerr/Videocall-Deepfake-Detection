@@ -74,6 +74,8 @@ class FrozenCupidEncoder(nn.Module):
         num_heads: int = 3,
         mouth_rows: tuple[int, int] = (8, 11),
         mouth_cols: tuple[int, int] = (4, 9),
+        eye_rows: tuple[int, int] | None = None,
+        eye_cols: tuple[int, int] | None = None,
         weights_path: str | Path | None = None,
         external_model: nn.Module | None = None,
     ) -> None:
@@ -87,6 +89,15 @@ class FrozenCupidEncoder(nn.Module):
             grid_size=self.grid_size,
             row_range=mouth_rows,
             col_range=mouth_cols,
+        )
+        self.eye_patch_indices: list[int] | None = (
+            get_mouth_patch_indices(
+                grid_size=self.grid_size,
+                row_range=eye_rows,
+                col_range=eye_cols,
+            )
+            if (eye_rows is not None and eye_cols is not None)
+            else None
         )
 
         self.register_buffer(
@@ -126,6 +137,8 @@ class FrozenCupidEncoder(nn.Module):
         device: str = "cuda",
         mouth_rows: tuple[int, int] = (8, 11),
         mouth_cols: tuple[int, int] = (4, 9),
+        eye_rows: tuple[int, int] | None = None,
+        eye_cols: tuple[int, int] | None = None,
     ) -> "FrozenCupidEncoder":
         """Load the official ``polimi-ispl/CUPID`` MAE model via ``cupid.mae.load_trained_model``."""
         repo = Path(cupid_repo)
@@ -141,6 +154,8 @@ class FrozenCupidEncoder(nn.Module):
         return cls(
             mouth_rows=mouth_rows,
             mouth_cols=mouth_cols,
+            eye_rows=eye_rows,
+            eye_cols=eye_cols,
             external_model=cupid_model,
         )
 
@@ -202,6 +217,8 @@ class FrozenCupidEncoder(nn.Module):
             "cls_raw": cls_raw,
             "mouth_patches": mouth_patches,
         }
+        if self.eye_patch_indices is not None:
+            output["eye_patches"] = patches[:, self.eye_patch_indices, :]
         if return_all_patches:
             output["patches"] = patches
         return output
@@ -220,6 +237,11 @@ class FrozenCupidEncoder(nn.Module):
         k_mouth = len(self.mouth_patch_indices)
         cls_out = np.zeros((t_len, self.embed_dim), dtype=np.float32)
         mouth_out = np.zeros((t_len, k_mouth, self.embed_dim), dtype=np.float32)
+        eye_out = (
+            np.zeros((t_len, len(self.eye_patch_indices), self.embed_dim), dtype=np.float32)
+            if self.eye_patch_indices is not None
+            else None
+        )
         patches_out = (
             np.zeros((t_len, self.num_patches, self.embed_dim), dtype=np.float32)
             if return_all_patches
@@ -229,6 +251,8 @@ class FrozenCupidEncoder(nn.Module):
         valid_indices = np.where(valid_mask)[0]
         if len(valid_indices) == 0:
             res: dict[str, np.ndarray] = {"cls_tokens": cls_out, "mouth_tokens": mouth_out}
+            if eye_out is not None:
+                res["eye_tokens"] = eye_out
             if patches_out is not None:
                 res["patch_tokens"] = patches_out
             return res
@@ -243,10 +267,14 @@ class FrozenCupidEncoder(nn.Module):
             feats = self.extract_embeddings(batch_t, return_all_patches=return_all_patches)
             cls_out[batch_idx] = feats["cls"].cpu().numpy()
             mouth_out[batch_idx] = feats["mouth_patches"].cpu().numpy()
+            if eye_out is not None:
+                eye_out[batch_idx] = feats["eye_patches"].cpu().numpy()
             if patches_out is not None:
                 patches_out[batch_idx] = feats["patches"].cpu().numpy()
 
         res = {"cls_tokens": cls_out, "mouth_tokens": mouth_out}
+        if eye_out is not None:
+            res["eye_tokens"] = eye_out
         if patches_out is not None:
             res["patch_tokens"] = patches_out
         return res

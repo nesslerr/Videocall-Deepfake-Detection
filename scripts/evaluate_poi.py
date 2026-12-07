@@ -30,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", type=str, choices=["cupid_single", "temporal_pool", "temporal_transformer"], required=True)
     parser.add_argument("--checkpoint", type=str, default=None, help="Required when mode=temporal_transformer.")
     parser.add_argument("--tag", type=str, default=None, help="Output filename tag (defaults to checkpoint experiment_name or mode).")
+    parser.add_argument("--input-mode", type=str, default=None, help="Optional input_mode override for temporal_pool (e.g. eye_mean, mouth_mean).")
     parser.add_argument("--output-dir", type=str, required=True)
     parser.add_argument("--all-subjects", action="store_true", help="Evaluate all subjects instead of only test split in identity_splits.json.")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
@@ -85,7 +86,7 @@ def main() -> None:
         print(f"Using held-out test split from identity_splits.json ({len(allowed_subjects)} POIs).")
 
     model = None
-    input_mode = "cls"
+    input_mode = args.input_mode or "cls"
     eval_window_length = int(samp["window_length"])
     eval_window_stride = int(samp["window_stride"])
     run_tag = args.tag or args.mode

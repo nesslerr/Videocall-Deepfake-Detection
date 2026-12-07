@@ -22,6 +22,7 @@ def save_video_cache(
     frame_indices: np.ndarray,
     metadata: dict[str, Any],
     mouth_tokens: np.ndarray | None = None,
+    eye_tokens: np.ndarray | None = None,
     patch_tokens: np.ndarray | None = None,
 ) -> None:
     """Persist per-video frozen CUPID embeddings and telemetry to compressed ``.npz``."""
@@ -35,6 +36,8 @@ def save_video_cache(
     }
     if mouth_tokens is not None:
         payload["mouth_tokens"] = mouth_tokens.astype(np.float16)
+    if eye_tokens is not None:
+        payload["eye_tokens"] = eye_tokens.astype(np.float16)
     if patch_tokens is not None:
         payload["patch_tokens"] = patch_tokens.astype(np.float16)
     np.savez_compressed(path, **payload)
@@ -51,6 +54,8 @@ def load_video_cache(cache_path: str | Path) -> dict[str, Any]:
         }
         if "mouth_tokens" in data:
             result["mouth_tokens"] = data["mouth_tokens"].astype(np.float32)
+        if "eye_tokens" in data:
+            result["eye_tokens"] = data["eye_tokens"].astype(np.float32)
         if "patch_tokens" in data:
             result["patch_tokens"] = data["patch_tokens"].astype(np.float32)
     return result
@@ -72,17 +77,27 @@ def build_frame_features(
     if input_mode == "cls":
         return cls_tokens
 
-    if "mouth_tokens" not in cache_data:
-        raise KeyError(f"input_mode='{input_mode}' requires 'mouth_tokens' in cache.")
-    mouth_tokens = cache_data["mouth_tokens"]  # (T, K, 192)
-
-    if input_mode == "mouth_mean":
-        return mouth_tokens.mean(axis=1)
-    if input_mode == "mouth_flat":
-        t_len = mouth_tokens.shape[0]
-        return mouth_tokens.reshape(t_len, -1)
-    if input_mode == "cls_and_mouth":
+    if input_mode in ("mouth_mean", "mouth_flat", "cls_and_mouth"):
+        if "mouth_tokens" not in cache_data:
+            raise KeyError(f"input_mode='{input_mode}' requires 'mouth_tokens' in cache.")
+        mouth_tokens = cache_data["mouth_tokens"]  # (T, K, 192)
+        if input_mode == "mouth_mean":
+            return mouth_tokens.mean(axis=1)
+        if input_mode == "mouth_flat":
+            t_len = mouth_tokens.shape[0]
+            return mouth_tokens.reshape(t_len, -1)
         return np.concatenate([cls_tokens, mouth_tokens.mean(axis=1)], axis=-1)
+
+    if input_mode in ("eye_mean", "eye_flat", "cls_and_eye"):
+        if "eye_tokens" not in cache_data:
+            raise KeyError(f"input_mode='{input_mode}' requires 'eye_tokens' in cache.")
+        eye_tokens = cache_data["eye_tokens"]  # (T, K_eye, 192)
+        if input_mode == "eye_mean":
+            return eye_tokens.mean(axis=1)
+        if input_mode == "eye_flat":
+            t_len = eye_tokens.shape[0]
+            return eye_tokens.reshape(t_len, -1)
+        return np.concatenate([cls_tokens, eye_tokens.mean(axis=1)], axis=-1)
 
     raise ValueError(f"Unsupported input_mode: {input_mode}")
 

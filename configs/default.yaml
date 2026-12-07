@@ -33,6 +33,9 @@ cupid:
   # Verify visually on 3DDFA-V3 UV maps in 01_setup_and_smoke_test.ipynb
   mouth_patch_rows: [8, 11]
   mouth_patch_cols: [4, 9]
+  # Canonical 14x14 UV patch bounding box covering the eyes + eyebrows region (rows, cols inclusive)
+  eye_patch_rows: [3, 5]
+  eye_patch_cols: [2, 11]
   extract_batch_size: 64
   save_full_patches: false   # Caches CLS + mouth-region patches (compact ~5 GB for VCF with --skip-train-fakes)
 

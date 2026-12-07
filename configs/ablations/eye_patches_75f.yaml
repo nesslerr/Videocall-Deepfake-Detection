@@ -1,0 +1,7 @@
+# Ablation: Eye-region UV patch tokens sequence (75 frames @ 25 FPS)
+experiment_name: "temporal_eyes_75f"
+temporal_model:
+  input_mode: "eye_mean"
+sampling:
+  window_length: 75
+  window_stride: 37
