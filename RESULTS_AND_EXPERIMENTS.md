@@ -132,6 +132,10 @@ $$
 | **`temporal_mouth_75f`** | **Ours:** UV Mouth Temporal Transformer | 75f (3s), mean of 24 mouth UV patches | Real-only VCF (112 IDs) | Whitening + Max-cosine + LOO |
 | **`temporal_cls_25f`** | **Ours:** Low-latency ablation (1s) | 25f (1s), UV `[CLS]` (192-d) | Real-only VCF (112 IDs) | Whitening + Max-cosine + LOO |
 | **`fusion_cls_mouth_75f`** | **Ours:** Full 2-branch UV fusion | Fusion of `temporal_cls_75f` + `temporal_mouth_75f` | Real-only VCF (112 IDs) | Mean of LOO z-scores |
+| **`temporal_eyes_75f`** | **Ours:** UV Eyes Temporal Transformer | 75f (3s), mean of 30 eye UV patches (`rows [3,5], cols [2,11]`) | Real-only VCF (112 IDs) | Whitening + Max-cosine + LOO |
+| **`temporal_pool_eyes`** | **Ours:** Zero-train UV Eyes pooling | 75f (3s), mean of 30 eye UV patches | None (frozen CUPID) | Whitening + Max-cosine + LOO |
+| **`fusion_cls_eyes_75f`** | **Ours:** 2-branch Global + Eyes UV fusion | `0.5 × temporal_cls_75f + 0.5 × temporal_eyes_75f` | Real-only VCF (112 IDs) | Mean of LOO z-scores |
+| **`fusion_cls_mouth_eyes_75f`** | **Ours:** 3-branch Global + Mouth + Eyes UV fusion | Equal mean of `cls` + `mouth` + `eyes` (75f) | Real-only VCF (112 IDs) | Mean of LOO z-scores |
 | **`cross_uv_cls_motif`** | **Ours:** Cross-modal late fusion | `0.5 × temporal_cls_75f + 0.5 × motif_pure` | VCF (112 IDs) + VoxCeleb2 | Equal-weight mean of LOO z-scores |
 | **`cross_uv_pool_motif`** | **Ours:** Zero-train cross-modal fusion | `0.5 × temporal_pool + 0.5 × motif_pure` | **Zero-shot** (VoxCeleb2 only) | Equal-weight mean of LOO z-scores |
 | **`cross_uv_fusion_motif`** | **Ours:** 3-branch cross-modal fusion | `0.5 × fusion_cls_mouth_75f + 0.5 × motif_pure` | VCF (112 IDs) + VoxCeleb2 | Equal-weight mean of LOO z-scores |
@@ -171,8 +175,12 @@ $$
 | **`temporal_pool`** | Ours (Zero-Train UV) | 99.22 | **99.13** | 95.18 | 100.00 / 98.59 | 100.00 / 98.75 | 99.74 | **99.71** |
 | **`temporal_cls_75f`** | Ours (UV `[CLS]` TT) | **99.36** | 98.83 | 94.88 | 100.00 / 96.56 | 99.97 / 96.17 | **99.78** | 99.58 |
 | **`temporal_mouth_75f`** | Ours (UV Mouth TT) | 99.06 | 98.87 | 93.88 | 99.81 / 90.78 | 97.31 / 86.09 | 98.73 | 98.48 |
+| **`temporal_eyes_75f`** | Ours (UV Eyes TT) | 99.26 | 98.74 | 92.93 | 100.00 / 92.50 | 99.41 / 87.66 | 99.56 | 99.24 |
+| **`temporal_pool_eyes`** | Ours (Zero-Train Eyes) | 99.05 | 98.91 | 94.88 | 100.00 / 96.80 | 100.00 / 96.41 | 99.68 | 99.64 |
 | **`temporal_cls_25f`** | Ours (UV `[CLS]` 1s) | 98.90 | 98.74 | 93.92 | 99.94 / 96.41 | 99.94 / 95.55 | 99.59 | 99.48 |
 | **`fusion_cls_mouth_75f`** | Ours (2-Branch UV) | 99.25 | 98.96 | 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 |
+| **`fusion_cls_eyes_75f`** | Ours (Global + Eyes UV) | **99.41** | 98.96 | 94.97 | 100.00 / 96.25 | 99.97 / 94.92 | **99.79** | 99.63 |
+| **`fusion_cls_mouth_eyes_75f`** | Ours (3-Branch UV) | 99.36 | 99.05 | 95.44 | 100.00 / 96.80 | 99.91 / 94.61 | 99.76 | 99.63 |
 | **`cross_uv_cls_motif`** | Ours (Cross-Modal UV+3D) | 99.26 | 99.09 | 95.57 | 100.00 / 99.30 | 100.00 / 99.38 | 99.75 | 99.70 |
 | **`cross_uv_pool_motif`** | **Ours (Zero-Train UV+3D)** | 99.19 | 99.09 | **96.27** | **100.00 / 100.00** | **100.00 / 100.00** | 99.73 | 99.70 |
 
@@ -335,6 +343,28 @@ $$
 
 ---
 
+### 5.7 Regional UV Patch Ablation: Eyes vs. Mouth vs. Global (`Notebook 11`)
+
+To evaluate which local canonical UV region carries the strongest discriminative signal for face-swap deepfake detection, we extracted a separate eye-region cache (`rows [3, 5], cols [2, 11]` = 30 patches covering both eyes and eyebrows on the $14 \times 14$ UV grid, visually verified in Notebook `11`, `0` failures across all `3,072` VCF + `960` HQ + `960` LQ videos) and trained **`temporal_eyes_75f`** under the exact same real-only protocol as `temporal_mouth_75f` (`best val_loss = 1.9797` at epoch 13, early stop epoch 28), alongside zero-train **`temporal_pool_eyes`** and multi-region UV fusions:
+
+| Model | VCF `AUC_poi` / `BA` | DF-TIMIT HQ `AUC_poi` / `BA` | DF-TIMIT LQ `AUC_poi` / `BA` | **Mean `AUC_poi`** | **Mean `BA_poi`** | **Mean `AUC`** | **Mean `BA`** | **Mean `BA_gap` ↓** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`temporal_cls_75f`** *(Global)* | 99.36 / 94.88 | 100.00 / 96.56 | 99.97 / 96.17 | 99.78 | 99.58 | 99.07 | 95.87 | 3.71 |
+| **`temporal_mouth_75f`** *(Mouth)* | 99.06 / 93.88 | 99.81 / 90.78 | 97.31 / 86.09 | 98.73 | 98.48 | 95.53 | 90.25 | 8.22 |
+| **`temporal_eyes_75f`** *(Eyes)* | 99.26 / 92.93 | 100.00 / 92.50 | 99.41 / 87.66 | 99.56 | 99.24 | 96.47 | 91.03 | 8.22 |
+| **`temporal_pool`** *(Zero-Train Global)* | 99.22 / 95.18 | 100.00 / **98.59** | **100.00 / 98.75** | 99.74 | **99.71** | **99.63** | **97.51** | **2.20** |
+| **`temporal_pool_eyes`** *(Zero-Train Eyes)* | 99.05 / 94.88 | 100.00 / 96.80 | 100.00 / 96.41 | 99.68 | 99.64 | 98.13 | 96.03 | 3.61 |
+| **`fusion_cls_mouth_75f`** *(Global + Mouth)* | 99.25 / 95.36 | 100.00 / 96.72 | 99.75 / 94.53 | 99.67 | 99.52 | 98.68 | 95.54 | 3.99 |
+| **`fusion_cls_eyes_75f`** *(Global + Eyes)* | **99.41** / 94.97 | 100.00 / 96.25 | 99.97 / 94.92 | **99.79** | 99.63 | 98.74 | 95.38 | 4.25 |
+| **`fusion_cls_mouth_eyes_75f`** *(3-Branch)* | 99.36 / **95.44** | 100.00 / 96.80 | 99.91 / 94.61 | 99.76 | 99.63 | 98.57 | 95.62 | 4.01 |
+
+**Key findings from Stage 11 (Regional UV Ablation):**
+- **Eyes outperform Mouth across all 3 benchmarks on face-swap detection:** **`temporal_eyes_75f`** beats `temporal_mouth_75f` by **+0.83% Mean `AUC_poi`** (`99.56%` vs. `98.73%`), **+0.94% Mean `AUC`** (`96.47%` vs. `95.53%`), and **+0.78% Mean `BA`** (`91.03%` vs. `90.25%`), with the largest advantage on zero-shot compressed **DF-TIMIT LQ (`crf40`)** (`99.41%` vs. `97.31%` `AUC_poi`, `+4.00%` global `AUC`). This aligns with our visual UV residual maps (Section 5.5), where face-swap artifacts concentrate strongly around the eyebrows/periocular boundary, whereas the mouth undergoes larger articulation variance during speech.
+- **New #1 per-POI discrimination via Global + Eyes fusion:** **`fusion_cls_eyes_75f`** achieves the highest **`AUC_poi`** of any model in the entire project on VCF (**`99.41%`**) and across all 3 benchmarks (**`99.79%` Mean `AUC_poi`**), while the 3-branch **`fusion_cls_mouth_eyes_75f`** reaches the highest VCF global **`BA`** among all pure-UV models (**`95.44%`**, `BA_gap = 3.60%`).
+- **Regional confirmation of the zero-train `temporal_pool` finding:** Zero-train **`temporal_pool_eyes`** outperforms the trained **`temporal_eyes_75f`** Transformer by **+5.00% Mean global `BA`** (`96.03%` vs. `91.03%`) and cuts `Mean BA_gap` by more than half (`8.22% → 3.61%`), independently confirming that parameter-free temporal averaging of frozen VoxCeleb2-pretrained UV tokens preserves far better cross-dataset calibration than a 112-ID VCF-trained Transformer.
+
+---
+
 ## 6. Key Scientific Takeaways and Discussion
 
 1. **General (Non-POI) detectors collapse under video-conferencing degradations, validating the POI paradigm:**
@@ -361,15 +391,15 @@ $$
 
 ## 7. File Map and Reproducibility
 
-- **Configs:** `configs/default.yaml`, `configs/ablations/{global_cls_75f, mouth_patches_75f, window_25f}.yaml`
+- **Configs:** `configs/default.yaml`, `configs/ablations/{global_cls_75f, mouth_patches_75f, eye_patches_75f, window_25f}.yaml`
 - **Modular package:**
   - `src/data/` (`datasets.py`, `sampling.py`, `cache_dataset.py`)
   - `src/frontend/uv_extractor.py`
   - `src/models/` (`cupid_encoder.py`, `temporal_transformer.py`, `losses.py`, `baselines.py`)
   - `src/eval/` (`matching.py`, `metrics.py`, `plotting.py`, `interpretability.py`)
 - **CLI entrypoints:** `scripts/extract_cache.py`, `scripts/train_temporal.py`, `scripts/evaluate_poi.py`, `scripts/evaluate_motif_baseline.py`, `scripts/evaluate_general_baselines.py`, `scripts/evaluate_cross_modal_fusion.py`, `scripts/prepare_dftimit.py`, `scripts/benchmark_inference_time.py`, `scripts/visualize_interpretability.py`
-- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `10_cross_modal_fusion.ipynb`
+- **Colab notebooks:** `notebooks/01_setup_and_smoke_test.ipynb` → `11_eyes_uv_ablation.ipynb`
 - **Google Drive outputs (`.../Videocall-Deepfake-Detection/`):**
-  - Caches & splits: `cache/{vcf_dataset, dftimit_hq, dftimit_lq}/`
-  - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
+  - Caches & splits: `cache/{vcf_dataset, vcf_dataset_eyes, dftimit_hq, dftimit_hq_eyes, dftimit_lq, dftimit_lq_eyes}/`
+  - Checkpoints: `checkpoints/{temporal_cls_75f, temporal_mouth_75f, temporal_eyes_75f, temporal_cls_25f}/{best.pt, history.json, resolved_config.yaml}`
   - Results & plots: `results/{vcf_dataset, dftimit_hq, dftimit_lq}/`, `results/vcf_dataset/inference_benchmark.csv`, `results/vcf_dataset/interpretability/`, `results/cross_modal_fusion_summary.csv`, `results/cross_modal_fusion_alpha_sweep.csv`, and master table `results/all_datasets_summary.csv`
